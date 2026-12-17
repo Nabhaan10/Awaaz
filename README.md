@@ -1,5 +1,7 @@
 # Awaaz
 
+*आवाज़, "voice": say what is wrong, in your own language.*
+
 **Zero-LLM Multilingual Municipal Grievance Deduplicator & Auto-Router**  
 Built for **BharatGen Embeddathon 2026 (Techfest, IIT Bombay)** — powered exclusively by **Param 2 Embedding**.
 
@@ -7,7 +9,7 @@ Built for **BharatGen Embeddathon 2026 (Techfest, IIT Bombay)** — powered excl
 
 ## Product overview
 
-Awaaz is a complaint desk for ordinary citizens and the municipal staff who serve them.
+Awaaz is a complaint desk for ordinary citizens and the municipal staff who serve them. It is a website with a calm turquoise-on-off-white look, a dark mode (follows the device, with a toggle; `?theme=dark|light` forces one), and five languages (English, हिन्दी, मराठी, தமிழ், മലയാളം).
 
 **Citizens** (a normal website: landing page, log in / sign up, history; an account is optional)
 - A landing page with an animated background and the headline "Tell us what is wrong" cycling through all five languages, then report a problem in Hindi, Marathi, Tamil, Malayalam, English or a mix (`?lang=ta` links open in a chosen language; `?theme=dark|light` sets the theme).
@@ -26,7 +28,7 @@ Awaaz is a complaint desk for ordinary citizens and the municipal staff who serv
 
 ### Running it as a product
 
-Full deployment guide (Vercel frontend + containerised API with a persistent volume): [`docs/DEPLOY.md`](docs/DEPLOY.md).
+Full deployment guide (Vercel frontend that proxies `/api` to a containerised API on Render or Railway with a persistent disk, so there is no CORS to configure): [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
 1. `cp .env.example .env`, set `PARAM2_API_KEY`, a long random `OFFICER_API_KEY` and your real `ALLOWED_ORIGINS`.
 2. Leave `SEED_DEMO_DATA` unset: the service starts empty (departments only, no sample complaints). For a demo, set `SEED_DEMO_DATA=true`.
