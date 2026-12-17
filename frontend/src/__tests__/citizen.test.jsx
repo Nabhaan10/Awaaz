@@ -174,7 +174,7 @@ describe("whole citizen app", () => {
     fireEvent.click(screen.getByText("हिन्दी"));
     expect(screen.getAllByText("समस्या बताएं").length).toBeGreaterThan(0);
     expect(document.documentElement.lang).toBe("hi");
-    expect(localStorage.getItem("polydesk.lang")).toBe("hi");
+    expect(localStorage.getItem("awaaz.lang")).toBe("hi");
   });
 
   it("shows no technical wording anywhere on the first screen", () => {

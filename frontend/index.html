@@ -4,12 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>PolyDesk: report civic problems in your language</title>
+    <title>Awaaz: report civic problems in your language</title>
     <script>
       // Apply the saved/system theme before first paint so there is no white flash in dark mode.
       try {
         var q = new URLSearchParams(location.search).get("theme");
-        var t = q === "light" || q === "dark" ? q : localStorage.getItem("polydesk.theme");
+        var t = q === "light" || q === "dark" ? q : localStorage.getItem("awaaz.theme");
         if (t === "dark" || (t !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark");
       } catch (e) {}
     </script>
