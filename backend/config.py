@@ -17,7 +17,7 @@ load_dotenv(BACKEND_DIR / ".env", override=False)
 
 def normalize_embeddings_url(raw_url: str) -> str:
     """Normalize a base URL or full URL into a /v1/embeddings endpoint."""
-    cleaned = (raw_url or "https://api.bharatgen.com/v1/embeddings").strip().rstrip("/")
+    cleaned = (raw_url or "https://api-3cf4b59f.bharatgen.com/v1/embeddings").strip().rstrip("/")
     if cleaned.endswith("/embeddings"):
         return cleaned
     if cleaned.endswith("/v1"):
@@ -47,9 +47,9 @@ class Settings:
     # Param 2 Embedding API configuration
     param2_api_key: str = os.getenv("PARAM2_API_KEY", "").strip()
     param2_api_url: str = normalize_embeddings_url(
-        os.getenv("PARAM2_API_URL", "https://api.bharatgen.com/v1/embeddings")
+        os.getenv("PARAM2_API_URL", "https://api-3cf4b59f.bharatgen.com/v1/embeddings")
     )
-    param2_model_name: str = os.getenv("PARAM2_MODEL_NAME", "param-2-embedding").strip()
+    param2_model_name: str = os.getenv("PARAM2_MODEL_NAME", "param2-embedding").strip()
     param2_dimensions: int | None = _parse_optional_int(os.getenv("PARAM2_DIMENSIONS", ""))
     param2_use_live_api: bool = _parse_bool(os.getenv("PARAM2_USE_LIVE_API"), default=False)
     param2_fallback_on_connect_error: bool = _parse_bool(

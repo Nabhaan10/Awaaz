@@ -1,0 +1,11 @@
+line-length = 140
+target-version = "py311"
+extend-exclude = ["frontend"]
+[lint]
+select = ["E", "F", "W", "B", "S", "I"]
+ignore = ["E501", "S101", "S106", "B008"]
+[lint.per-file-ignores]
+"backend/tests/*" = ["S", "B", "I"]
+"eval/*" = ["I"]
+"scripts/*" = ["I", "S"]
+"backend/*.py" = ["I"]
