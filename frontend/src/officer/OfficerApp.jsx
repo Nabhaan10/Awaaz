@@ -101,7 +101,7 @@ export default function OfficerApp() {
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="w-9 h-9 rounded-lg bg-brand-600 text-white inline-flex items-center justify-center"><Landmark className="w-5 h-5" aria-hidden="true" /></span>
-            <h1 className="text-lg font-bold">PolyDesk · Officer desk</h1>
+            <h1 className="text-lg font-bold">Awaaz · Officer desk</h1>
           </div>
           <div className="flex items-center gap-2">
             <ThemeToggle />

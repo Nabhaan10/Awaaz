@@ -87,7 +87,7 @@ jobs:
         env:
           OFFICER_API_KEY: ci-officer-key
           SEED_DEMO_DATA: "true"
-          DATA_DIR: ${{ runner.temp }}/polydesk-data
+          DATA_DIR: ${{ runner.temp }}/awaaz-data
         run: |
           uvicorn main:app --port 8000 &
           for i in $(seq 1 30); do curl -sf localhost:8000/api/health && break; sleep 1; done
@@ -209,10 +209,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build image
-        run: docker build -t polydesk-api backend
+        run: docker build -t awaaz-api backend
       - name: Boot it like production (empty start, officer key set) and probe it
         run: |
-          docker run -d --name api -p 8000:8000 -e OFFICER_API_KEY=ci-officer-key -e ALLOWED_ORIGINS=https://polydesk.example.app polydesk-api
+          docker run -d --name api -p 8000:8000 -e OFFICER_API_KEY=ci-officer-key -e ALLOWED_ORIGINS=https://awaaz.example.app awaaz-api
           for i in $(seq 1 40); do curl -sf localhost:8000/api/health && break; sleep 1; done
           curl -sf localhost:8000/api/health | grep -q '"status":"ok"'
           test "$(curl -sf localhost:8000/api/public/issues)" = "[]"

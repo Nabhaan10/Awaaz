@@ -1,4 +1,4 @@
-"""Evaluation harness for PolyDesk (AGENTS.md compliant).
+"""Evaluation harness for Awaaz (AGENTS.md compliant).
 
 Computes Routing Accuracy, Deduplication Precision / Recall / F1 at DEDUP_THRESHOLD (live default 0.86, demo 0.78),
 and Embedding Latency, routing every embedding call strictly through `backend/embedder.py`.
@@ -172,7 +172,7 @@ def format_markdown_report(results: dict) -> str:
     lat = results["latency"]
 
     lines = [
-        "### PolyDesk Evaluation Results",
+        "### Awaaz Evaluation Results",
         "",
         f"- **Active Embedding Mode**: `{results['mode']}` (`{results['model']}`)",
         f"- **Total Labeled Cases**: `{results['total_test_cases']}` ({r['total']} routing + {d['total_pairs']} dedup pairs)",

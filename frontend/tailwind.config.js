@@ -1,7 +1,7 @@
 import colors from "tailwindcss/colors";
 import plugin from "tailwindcss/plugin";
 
-// Theme: black / white / purple, with a dark mode. Every colour the app uses is a CSS variable,
+// Theme: turquoise on warm off-white, with a dark (teal-black) mode. Every colour the app uses is a CSS variable,
 // so a component written once (`bg-surface text-slate-900`) is correct in both themes.
 const hex2rgb = (h) => {
   const n = parseInt(h.slice(1), 16);
@@ -9,18 +9,20 @@ const hex2rgb = (h) => {
 };
 const SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
 
-// neutral ramp: light value / dark value per shade (slate is the app's "ink" scale)
+// neutral ramp: light value / dark value per shade (slate is the app's "ink" scale).
+// Light = warm off-white paper with deep teal-black ink; dark = teal-black.
 const NEUTRAL = {
-  50: ["#fafafa", "#141417"], 100: ["#f4f4f5", "#1c1c21"], 200: ["#e4e4e7", "#2a2a30"],
-  300: ["#d4d4d8", "#3f3f46"], 400: ["#a1a1aa", "#71717a"], 500: ["#71717a", "#a1a1aa"],
-  600: ["#52525b", "#c4c4cc"], 700: ["#3f3f46", "#d4d4d8"], 800: ["#27272a", "#e4e4e7"],
-  900: ["#09090b", "#fafafa"], 950: ["#000000", "#000000"],
+  50: ["#f4f2ea", "#121e1c"], 100: ["#ece9df", "#182523"], 200: ["#dedacd", "#223330"],
+  300: ["#c9c5b6", "#35484a"], 400: ["#9a9c92", "#5f7370"], 500: ["#5f6a67", "#8fa3a0"],
+  600: ["#4a5553", "#b5c5c2"], 700: ["#36413f", "#cdd9d6"], 800: ["#1f2c2a", "#e1eae8"],
+  900: ["#0b1f1d", "#f4f8f6"], 950: ["#000000", "#000000"],
 };
+// brand = turquoise. 600/700 stay deep (#0f766e) so white text on buttons has AA contrast; 400/500 are the bright accents.
 const BRAND = {
-  50: ["#f5f3ff", "#1d1535"], 100: ["#ede9fe", "#2b1d52"], 200: ["#ddd6fe", "#4c3a85"],
-  300: ["#c4b5fd", "#8b6fe0"], 400: ["#a78bfa", "#a78bfa"], 500: ["#8b5cf6", "#8b5cf6"],
-  600: ["#7c3aed", "#7c3aed"], 700: ["#7c3aed", "#7c3aed"], 800: ["#6d28d9", "#6d28d9"],
-  900: ["#4c1d95", "#ddd6fe"], 950: ["#2e1065", "#ede9fe"],
+  50: ["#effcf9", "#0c2623"], 100: ["#d3f6ef", "#11403b"], 200: ["#a8ebe1", "#1b6860"],
+  300: ["#6edbcd", "#2fa598"], 400: ["#2dd4bf", "#2dd4bf"], 500: ["#14b8a6", "#14b8a6"],
+  600: ["#0f766e", "#0f766e"], 700: ["#0f766e", "#0f766e"], 800: ["#115e59", "#115e59"],
+  900: ["#134e4a", "#99f6e4"], 950: ["#0b3b37", "#ccfbf1"],
 };
 // status hues keep their meaning; in dark mode backgrounds sink and text lifts
 const STATUS = ["amber", "red", "orange", "rose", "teal", "violet", "sky", "indigo"];
@@ -31,7 +33,7 @@ const statusRamp = (hue) => {
 };
 
 const RAMPS = { slate: NEUTRAL, brand: BRAND, ...Object.fromEntries(STATUS.map((h) => [h, statusRamp(h)])) };
-const SURFACE = { canvas: ["#fafafa", "#09090b"], surface: ["#ffffff", "#141417"] };
+const SURFACE = { canvas: ["#f8f6f0", "#0a1514"], surface: ["#fffdf8", "#101d1b"] };
 
 const varsFor = (idx) => {
   const out = {};

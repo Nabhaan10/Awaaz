@@ -1,4 +1,4 @@
-"""FastAPI entrypoint & REST API for PolyDesk."""
+"""FastAPI entrypoint & REST API for Awaaz."""
 
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ from seed_data import DEPARTMENTS, SEED_COMPLAINTS
 from storage import storage
 
 
-logger = logging.getLogger("polydesk")
+logger = logging.getLogger("awaaz")
 OFFICER = [Depends(require_officer)]
 
 # Serialises every read-modify-write of the JSON/NPY store (FastAPI runs sync routes in a threadpool).
@@ -177,7 +177,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="PolyDesk API",
+    title="Awaaz API",
     description="Multilingual municipal grievance deduplication, routing & search powered solely by BharatGen Param 2 Embedding.",
     version=settings.app_version,
     lifespan=lifespan,
@@ -795,7 +795,7 @@ def export_clusters_csv(
     return Response(
         content=clusters_to_csv(rows),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="polydesk-work-orders.csv"'},
+        headers={"Content-Disposition": 'attachment; filename="awaaz-work-orders.csv"'},
     )
 
 

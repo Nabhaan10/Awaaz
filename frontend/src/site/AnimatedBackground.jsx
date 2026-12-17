@@ -10,7 +10,7 @@ const GLYPHS = [
   { ch: "ब", left: "92%", top: "40%", delay: "2.7s", size: "text-4xl" },
 ];
 
-/** Drifting purple light, a faint grid and floating letters. Motion stops for reduced-motion users. */
+/** Drifting turquoise light, a faint grid and floating letters. Motion stops for reduced-motion users. */
 export default function AnimatedBackground({ className = "" }) {
   return (
     <div aria-hidden="true" className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`} data-testid="animated-bg">

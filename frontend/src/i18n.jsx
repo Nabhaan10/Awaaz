@@ -655,7 +655,7 @@ const STRINGS = {
   },
 };
 
-const STORAGE_KEY = "polydesk.lang";
+const STORAGE_KEY = "awaaz.lang";
 
 export function pickInitialLanguage(stored, navigatorLanguages = []) {
   if (stored && STRINGS[stored]) return stored;

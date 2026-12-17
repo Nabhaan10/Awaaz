@@ -23,7 +23,7 @@ function AuthArea() {
       <div className="flex items-center gap-2">
         <a href="#/history" className="flex items-center gap-2 rounded-full pl-1 pr-3 py-1 hover:bg-slate-100 transition" aria-label={user.name}>
           <span className="w-9 h-9 rounded-full bg-brand-600 text-white text-sm font-bold inline-flex items-center justify-center" aria-hidden="true">{initials(user.name)}</span>
-          <span className="hidden xl:block text-sm font-semibold max-w-[8rem] truncate">{user.name}</span>
+          <span className="hidden 2xl:block text-sm font-semibold max-w-[8rem] truncate">{user.name}</span>
         </a>
         <button
           type="button"
@@ -54,11 +54,11 @@ export default function SiteLayout({ tab, children }) {
     <div className="min-h-screen flex flex-col bg-canvas text-slate-900 transition-colors">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-surface/85 backdrop-blur">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 py-2.5 flex flex-wrap items-center gap-x-5 gap-y-2">
-          <a href="#/" className="flex items-center gap-2.5 mr-auto lg:mr-0" aria-label="PolyDesk">
+          <a href="#/" className="flex items-center gap-2.5 mr-auto lg:mr-0" aria-label="Awaaz">
             <span className="w-10 h-10 rounded-xl bg-brand-600 text-white inline-flex items-center justify-center">
               <Landmark className="w-5 h-5" aria-hidden="true" />
             </span>
-            <span className="text-xl font-bold tracking-tight">PolyDesk</span>
+            <span className="text-xl font-bold tracking-tight">Awaaz</span>
           </a>
 
           <nav className="order-last lg:order-none w-full lg:w-auto lg:flex-1 flex gap-1 overflow-x-auto lg:overflow-visible" aria-label="Main">

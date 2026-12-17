@@ -1,4 +1,4 @@
-# PolyDesk
+# Awaaz
 
 **Zero-LLM Multilingual Municipal Grievance Deduplicator & Auto-Router**  
 Built for **BharatGen Embeddathon 2026 (Techfest, IIT Bombay)** — powered exclusively by **Param 2 Embedding**.
@@ -7,7 +7,7 @@ Built for **BharatGen Embeddathon 2026 (Techfest, IIT Bombay)** — powered excl
 
 ## Product overview
 
-PolyDesk is a complaint desk for ordinary citizens and the municipal staff who serve them.
+Awaaz is a complaint desk for ordinary citizens and the municipal staff who serve them.
 
 **Citizens** (a normal website: landing page, log in / sign up, history; an account is optional)
 - A landing page with an animated background and the headline "Tell us what is wrong" cycling through all five languages, then report a problem in Hindi, Marathi, Tamil, Malayalam, English or a mix (`?lang=ta` links open in a chosen language; `?theme=dark|light` sets the theme).
@@ -45,7 +45,7 @@ Built-in protections: officer routes fail closed without the key; public endpoin
 
 1. **One AI Model Only:** `Param 2 Embedding` (via BharatGen API) is the **ONLY** AI/ML model used anywhere in the product.
 2. **Zero LLMs / Zero Secondary Models:** No OpenAI, Gemini, HuggingFace local models, SentenceTransformers, Whisper, translation APIs, or re-rankers.
-3. **Zero Text Generation:** PolyDesk strictly embeds, routes, clusters, deduplicates, searches, and displays citizen-submitted text.
+3. **Zero Text Generation:** Awaaz strictly embeds, routes, clusters, deduplicates, searches, and displays citizen-submitted text.
 4. **Single Logged Model Boundary:** Every embedding call flows strictly through [`backend/embedder.py`](backend/embedder.py) and is persisted to `backend/data/model_calls.json` and displayed in the live UI.
 5. **Math-Only Pipeline:** Department routing, cosine clustering, semantic search, and 2D projection use pure math (`numpy` cosine similarity + `sklearn.decomposition.PCA(n_components=2)`).
 

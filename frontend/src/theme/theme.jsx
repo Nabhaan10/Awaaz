@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-const KEY = "polydesk.theme";
+const KEY = "awaaz.theme";
 const ThemeContext = createContext({ dark: false, toggle: () => {} });
 
 function initial() {

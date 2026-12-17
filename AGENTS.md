@@ -1,7 +1,7 @@
-# AGENTS.md — PolyDesk (BharatGen Embeddathon 2026)
+# AGENTS.md — Awaaz (BharatGen Embeddathon 2026)
 
 ## 1. Mission & Non-Negotiable Hackathon Rules
-We are building **PolyDesk**, a Multilingual Municipal Grievance Deduplicator & Auto-Router for the BharatGen Embeddathon 2026 (Techfest, IIT Bombay).
+We are building **Awaaz**, a Multilingual Municipal Grievance Deduplicator & Auto-Router for the BharatGen Embeddathon 2026 (Techfest, IIT Bombay).
 
 **CRITICAL COMPLIANCE RULES (VIOLATION = DISQUALIFICATION):**
 1. **ONE AI MODEL ONLY:** `Param 2 Embedding` (via the official BharatGen API) is the **ONLY** AI/ML model allowed inside the running product.

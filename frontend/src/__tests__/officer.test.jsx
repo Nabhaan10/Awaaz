@@ -38,8 +38,8 @@ describe("officer sign-in", () => {
     fireEvent.change(screen.getByLabelText("Access key"), { target: { value: "good" } });
     fireEvent.click(screen.getByText("Sign in"));
     await waitFor(() => expect(done).toHaveBeenCalled());
-    expect(sessionStorage.getItem("polydesk.officerKey")).toBe("good");
-    expect(localStorage.getItem("polydesk.officerKey")).toBeNull();
+    expect(sessionStorage.getItem("awaaz.officerKey")).toBe("good");
+    expect(localStorage.getItem("awaaz.officerKey")).toBeNull();
   });
 
   it("explains when officer access was never configured", async () => {
