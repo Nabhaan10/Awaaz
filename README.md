@@ -69,7 +69,7 @@ Built-in protections: officer routes fail closed without the key; public endpoin
 
 ---
 
-## Engineering notes: feature endpoints (Phase 2)
+## Engineering notes: feature endpoints
 
 Officer-only endpoints require the `X-Officer-Key` header; the citizen endpoints below are public and rate-limited.
 
@@ -86,7 +86,7 @@ All of these are math-only on top of Param 2 vectors: no LLM, no text generation
 | **Work-order CSV export** | `GET /api/export/clusters.csv` | 0 | One row per cluster (filterable); formula-injection-safe because citizen text is untrusted. |
 | **Bulk import** | `POST /api/complaints/bulk` | 1 | Up to 200 legacy tickets embedded in a single batched call, then routed and deduplicated. |
 
-Also fixed in this phase: a merged cluster's centroid previously excluded the vector that had just been merged (it was not the running mean the spec requires); mutating endpoints are now serialised with a write lock so concurrent submissions cannot lose writes.
+Also fixed in the same change: a merged cluster's centroid previously excluded the vector that had just been merged (it was not the running mean the spec requires); mutating endpoints are now serialised with a write lock so concurrent submissions cannot lose writes.
 
 ---
 
@@ -107,6 +107,9 @@ Also fixed in this phase: a merged cluster's centroid previously excluded the ve
 | Eval: Dedup Left Texts | `eval/evaluate.py` | `eval_dedup_left` | 16 | Running `python eval/evaluate.py` |
 | Eval: Dedup Right Texts | `eval/evaluate.py` | `eval_dedup_right` | 16 | Running `python eval/evaluate.py` |
 | Eval: Single Query Latency | `eval/evaluate.py` | `eval_single_latency` | 1 (x5) | Running `python eval/evaluate.py` |
+| Eval report: Routing Queries | `eval/report.py` | `eval_report_routing` | 30 | Running `python eval/report.py` |
+| Eval report: Pair Texts A | `eval/report.py` | `eval_report_pairs_a` | 32 | Running `python eval/report.py` |
+| Eval report: Pair Texts B | `eval/report.py` | `eval_report_pairs_b` | 32 | Running `python eval/report.py` |
 
 > **Zero-model-call features:** officer department correction, review queue, related clusters, "more like this", insights heatmaps, CSV export, threshold re-clustering and the 2D PCA map all reuse cached vectors in `backend/data/embeddings.npy` and make **0** embedding calls. A CI test asserts that every `purpose=` tag in code is documented in this table.
 
@@ -145,6 +148,33 @@ python eval/evaluate.py
 ```
 
 ---
+
+### Check your key (optional)
+
+```bash
+export PARAM2_API_KEY=...   # or put it in the gitignored .env
+python scripts/probe_param2.py   # exit 0 only when the live API answers
+```
+In CI, add the repo secrets `PARAM2_API_KEY` and `PARAM2_API_URL` to enable the `live-api-probe` job.
+
+---
+
+## Evaluation
+
+Everything is in this repo: the labelled test set ([`eval/test_dataset.json`](eval/test_dataset.json): 30 complaints and 32 pairs in English, Hindi, Marathi, Tamil, Malayalam and code-mixed text), the code ([`eval/report.py`](eval/report.py)), and **every test query with what Awaaz returned and whether it was right** in [`eval/RESULTS.md`](eval/RESULTS.md). Regenerate it with `python eval/report.py` (uses the live Param 2 API when `PARAM2_API_KEY` is set).
+
+**Awaaz (Param 2 Embedding + cosine similarity) vs plain keyword search** (word overlap in pure Python, no model), live Param 2 run:
+
+| Task | Awaaz | Keyword search |
+| :-- | :--: | :--: |
+| Route a complaint to the right department | **96.7%** (29/30) | 73.3% (22/30); 6 had no match |
+| Spot duplicate complaints across languages (F1) | **100%** (16/16 found, 0 false alarms) | 0% at a normal cut-off; best case 66.7% only by calling every pair a duplicate |
+| Cross-language search: right match ranked first | **75%** (12/16) | 6% (1/16) |
+| Cross-language search: right match in top 3 | **100%** (16/16) | 6% (1/16) |
+
+Routing by language, Awaaz vs keyword: Marathi 4/4 vs 0/4, Tamil 4/4 vs 3/4, Malayalam 5/5 vs 4/5, Hindi 7/7 vs 6/7, English 6/7 vs 6/7, code-mixed 3/3 vs 3/3. The one routing miss (an open manhole, labelled Roads, sent to Drainage) was flagged for an officer to check.
+
+Honest limits: the data set is small and written by the team, so read it as direction, not a benchmark; the thresholds were tuned on it (see below); the keyword baseline is intentionally simple, and the fixed keyword cut-off is 0.30 word overlap. The baseline is evaluation-only and never runs inside the product, so Param 2 remains the only model.
 
 ## Evaluation Results (live Param 2)
 
@@ -200,21 +230,3 @@ English, Hindi (हिन्दी), Marathi (मराठी), Tamil (தமி
 **Built with:** [Param 2 Embedding](https://bharatgen.com) by BharatGen (the only AI model in the product), FastAPI, NumPy and scikit-learn (PCA), React, Vite and Tailwind CSS. Interface layouts were explored with Google Stitch; no AI-generated content appears in the running product.
 
 Built for the BharatGen Embeddathon 2026 (Techfest, IIT Bombay).
-
-## Build Phases
-
-| Phase | Goal | Status |
-| :--- | :--- | :---: |
-| **1. Foundation & API verification** | `scripts/probe_param2.py` live-key probe (via `embedder.py`, no fallback), pytest suite, compliance guards, CI (lint, matrix tests, eval, API smoke, frontend build, gitleaks, pip-audit, npm audit, CodeQL), transport-error fallback fix | in review |
-| **1b. Officer & citizen power features** | Duplicate Shield, officer feedback learning + review queue, related issues, insights heatmaps, CSV export, bulk import, centroid fix, write lock, frontend lint/tests, expanded CI | in review |
-| **2. Live Param 2 integration** | Point at the exact BharatGen endpoint, re-seed with real vectors, re-calibrate `DEDUP_THRESHOLD` / routing threshold on `eval/test_dataset.json`, regenerate the model-call table from the real log, retire the `demo_local` lexicon for the submission build | planned |
-| **3. Product polish & submission** | UI/e2e checks (Playwright), search/map tuning on live vectors, perf + error states, final README call-log table, demo script and deck | planned |
-
-### Phase 1: verify your key
-```bash
-export PARAM2_API_KEY=...   # or put it in the gitignored .env
-export PARAM2_API_URL=...   # exact URL from the BharatGen email
-python scripts/probe_param2.py   # exit 0 only when the live API answers
-pytest
-```
-In CI, add repo secrets `PARAM2_API_KEY` and `PARAM2_API_URL` to enable the `live-api-probe` job.
