@@ -7,7 +7,7 @@ export default function ModelCallLog({ callStats }) {
   const isLive = callStats.active_mode === "param2_api";
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
+    <div className="bg-surface rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
@@ -24,7 +24,7 @@ export default function ModelCallLog({ callStats }) {
         <span
           className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full border ${
             isLive
-              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+              ? "bg-brand-50 text-brand-900 border-brand-200"
               : "bg-amber-50 text-amber-800 border-amber-200"
           }`}
         >
@@ -76,13 +76,13 @@ export default function ModelCallLog({ callStats }) {
               <th className="px-3 py-2.5 text-left">Preview / Status</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 bg-white">
+          <tbody className="divide-y divide-slate-100 bg-surface">
             {callStats.calls.map((call) => (
               <tr key={call.call_id} className="hover:bg-slate-50/70">
                 <td className="px-3 py-2.5 font-mono font-semibold text-slate-700 whitespace-nowrap">
                   <span className="inline-flex items-center gap-1">
                     {call.status === "success" ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-brand-600" />
                     ) : (
                       <XCircle className="w-3.5 h-3.5 text-red-600" />
                     )}

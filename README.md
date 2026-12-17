@@ -9,8 +9,9 @@ Built for **BharatGen Embeddathon 2026 (Techfest, IIT Bombay)** — powered excl
 
 PolyDesk is a complaint desk for ordinary citizens and the municipal staff who serve them.
 
-**Citizens** (the default page, no sign-up)
-- Report a problem in Hindi, Marathi, Tamil, Malayalam, English or a mix, in a screen available in all five languages (`?lang=ta` links open in a chosen language).
+**Citizens** (a normal website: landing page, log in / sign up, history; an account is optional)
+- A landing page with an animated background and the headline "Tell us what is wrong" cycling through all five languages, then report a problem in Hindi, Marathi, Tamil, Malayalam, English or a mix (`?lang=ta` links open in a chosen language; `?theme=dark|light` sets the theme).
+- **Accounts (optional):** sign up with name, email and password; every report made while signed in, and every "I am affected too", is saved to **My complaints** with live progress, status filters and search. Reporting still works without an account. Passwords are stored as salted scrypt hashes, session tokens only as SHA-256 hashes, logins are rate-limited per IP and per email, and a citizen can delete their account (their reports stay as anonymous records).
 - Get a complaint number and see plain progress: *Received, Work started, Fixed*.
 - If the same problem is already reported nearby, they are told in plain words and can **add their voice** instead of filing a duplicate. Supporting an issue costs no model call, and supporting a "fixed" issue reopens it.
 - Browse problems reported near them, and tap **I am affected too**.
@@ -29,6 +30,8 @@ PolyDesk is a complaint desk for ordinary citizens and the municipal staff who s
 2. Leave `SEED_DEMO_DATA` unset: the service starts empty (departments only, no sample complaints). For a demo, set `SEED_DEMO_DATA=true`.
 3. Mount persistent storage at `DATA_DIR`.
 4. Run the API behind HTTPS and serve the built frontend (`npm run build`) from the same site (so `/api` is same-origin).
+
+Citizen account endpoints: `POST /api/auth/register`, `/login`, `/logout`, `/delete-account`, `GET /api/auth/me`, `GET /api/me/complaints?status=&q=` (Bearer token). Password reset by e-mail is not built yet: it needs an e-mail provider.
 
 Built-in protections: officer routes fail closed without the key; public endpoints are rate-limited per visitor; citizens cannot change matching strictness; if the Param 2 service is unavailable the citizen sees a friendly "try again" message and nothing is stored (it never silently switches to offline vectors); the reset endpoint is disabled outside demo mode.
 

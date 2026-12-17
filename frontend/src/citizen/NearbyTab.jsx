@@ -46,23 +46,25 @@ export default function NearbyTab() {
 
   return (
     <div className="space-y-5">
-      <h2 className="text-2xl font-bold text-slate-900">{t("nearby.title")}</h2>
-      <div>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+      <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900">{t("nearby.title")}</h2>
+      <div className="w-full sm:w-64">
         <label htmlFor="nearby-area" className="block text-base font-semibold text-slate-800 mb-1.5">{t("nearby.area")}</label>
         <select id="nearby-area" value={ward} onChange={(e) => setWard(e.target.value)} className={inputCls}>
           <option value="">{t("nearby.allAreas")}</option>
           {wards.map((w) => <option key={w} value={w}>{w}</option>)}
         </select>
       </div>
+      </div>
       <ErrorNote message={error} />
       {issues && issues.length === 0 && !error && <p className="text-base text-slate-600">{t("nearby.empty")}</p>}
-      <ul className="space-y-3">
+      <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {(issues || []).map((issue) => (
-          <li key={issue.issue_id} className="rounded-2xl bg-white border-2 border-slate-200 p-4 space-y-3" data-testid="issue-card">
+          <li key={issue.issue_id} className="rounded-2xl bg-surface border border-slate-200 p-5 space-y-3 flex flex-col justify-between hover:border-brand-300 hover:shadow-lg hover:shadow-brand-600/5 transition" data-testid="issue-card">
             <div className="flex items-start justify-between gap-3">
               <p className="text-base font-semibold text-slate-900">{issue.title}</p>
               <span className={`shrink-0 text-sm font-semibold px-3 py-1 rounded-full ${
-                issue.status === "resolved" ? "bg-emerald-100 text-emerald-900" : issue.status === "in_progress" ? "bg-sky-100 text-sky-900" : "bg-amber-100 text-amber-900"
+                issue.status === "resolved" ? "bg-brand-100 text-brand-900" : issue.status === "in_progress" ? "bg-sky-100 text-sky-900" : "bg-amber-100 text-amber-900"
               }`}>{t(`step.${issue.status}`)}</span>
             </div>
             <p className="text-sm text-slate-600"><DepartmentName id={issue.department_id} fallback={issue.department_name} /> · {issue.wards.join(", ")}</p>

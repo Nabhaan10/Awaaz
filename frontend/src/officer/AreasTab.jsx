@@ -4,7 +4,7 @@ function Heatmap({ title, matrix, rowLabel }) {
   if (!matrix || matrix.rows.length === 0) return null;
   const max = Math.max(1, ...matrix.values.flat());
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-4 overflow-x-auto">
+    <div className="bg-surface rounded-xl border border-slate-200 p-4 overflow-x-auto">
       <h3 className="text-base font-semibold text-slate-900 mb-3">{title}</h3>
       <table className="text-xs w-full border-separate border-spacing-1">
         <thead>
@@ -45,7 +45,7 @@ export default function AreasTab({ insights }) {
         <Heatmap title="Reports by area and department" matrix={insights.ward_department} rowLabel="Area" />
         <Heatmap title="Reports by language and department" matrix={insights.language_department} rowLabel="Language" />
       </div>
-      <div className="bg-white rounded-xl border border-slate-200 p-4">
+      <div className="bg-surface rounded-xl border border-slate-200 p-4">
         <h3 className="text-base font-semibold text-slate-900 mb-2">Busiest areas</h3>
         <ul className="space-y-1 text-sm">
           {insights.hotspots.map((h) => (

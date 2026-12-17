@@ -8,6 +8,17 @@ export const officerSession = {
   clear: () => sessionStorage.removeItem(OFFICER_KEY_STORAGE),
 };
 
+const TOKEN_KEY = "polydesk.token";
+
+/** The signed-in citizen's session token (kept in this browser only). */
+export const authSession = {
+  get: () => {
+    try { return localStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; }
+  },
+  set: (token) => { try { localStorage.setItem(TOKEN_KEY, token); } catch { /* storage unavailable */ } },
+  clear: () => { try { localStorage.removeItem(TOKEN_KEY); } catch { /* storage unavailable */ } },
+};
+
 /** Error with a stable, translatable `code` (never raw server text) and the HTTP status. */
 export class ApiError extends Error {
   constructor(code, status) {
@@ -19,6 +30,7 @@ export class ApiError extends Error {
 
 async function request(path, options = {}) {
   const officerKey = officerSession.get();
+  const token = authSession.get();
   let response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
@@ -26,6 +38,7 @@ async function request(path, options = {}) {
       headers: {
         "Content-Type": "application/json",
         ...(officerKey ? { "X-Officer-Key": officerKey } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.headers || {}),
       },
     });
@@ -43,12 +56,21 @@ async function request(path, options = {}) {
     }
     throw new ApiError(code, response.status);
   }
-  return response.json();
+  return response.status === 204 ? null : response.json();
 }
 
 /** Map an error to a translation key so citizens always see a plain sentence in their language. */
 export function errorKey(err) {
   if (err?.code === "network") return "err.network";
+  const byCode = {
+    invalid_credentials: "err.invalidLogin",
+    email_taken: "err.emailTaken",
+    invalid_email: "err.invalidEmail",
+    weak_password: "err.weakPassword",
+    invalid_name: "err.invalidName",
+    login_required: "err.loginRequired",
+  };
+  if (byCode[err?.code]) return byCode[err.code];
   if (err?.status === 429) return "err.rate";
   if (err?.code === "service_busy" || err?.status === 503) return "err.busy";
   return "err.generic";
@@ -71,7 +93,7 @@ export const PRIORITY_STYLE = {
   Critical: "bg-red-100 text-red-800 border-red-300",
   High: "bg-orange-100 text-orange-800 border-orange-300",
   Medium: "bg-amber-100 text-amber-800 border-amber-300",
-  Low: "bg-emerald-100 text-emerald-800 border-emerald-300",
+  Low: "bg-brand-100 text-brand-900 border-brand-300",
 };
 
 export const publicApi = {
@@ -128,5 +150,19 @@ export const api = {
     });
     if (!res.ok) throw new ApiError("error", res.status);
     return res.blob();
+  },
+};
+
+export const authApi = {
+  register: (body) => request("/auth/register", { method: "POST", body: JSON.stringify(body) }),
+  login: (body) => request("/auth/login", { method: "POST", body: JSON.stringify(body) }),
+  logout: () => request("/auth/logout", { method: "POST" }),
+  me: () => request("/auth/me"),
+  deleteAccount: (password) => request("/auth/delete-account", { method: "POST", body: JSON.stringify({ password }) }),
+  history: ({ status = "", q = "" } = {}) => {
+    const p = new URLSearchParams();
+    if (status) p.set("status", status);
+    if (q) p.set("q", q);
+    return request(`/me/complaints${p.toString() ? `?${p}` : ""}`);
   },
 };

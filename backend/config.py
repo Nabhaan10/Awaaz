@@ -104,6 +104,11 @@ class Settings:
     preview_limit_per_10min: int = int(os.getenv("PREVIEW_LIMIT_PER_10MIN", "40"))
     read_limit_per_10min: int = int(os.getenv("READ_LIMIT_PER_10MIN", "120"))
 
+    # Citizen accounts
+    session_days: int = int(os.getenv("SESSION_DAYS", "30"))
+    register_limit_per_hour: int = int(os.getenv("REGISTER_LIMIT_PER_HOUR", "10"))
+    login_limit_per_10min: int = int(os.getenv("LOGIN_LIMIT_PER_10MIN", "10"))
+
     # Storage paths
     data_dir: Path = Path(os.getenv("DATA_DIR", "").strip() or (BACKEND_DIR / "data"))
 

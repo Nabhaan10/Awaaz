@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { Send, Copy, Check, Users } from "lucide-react";
 import { publicApi, errorKey } from "../api";
+import { useAuth } from "../auth/AuthContext";
 import { useI18n } from "../i18n";
 import DuplicateHint from "./DuplicateHint";
 import { btnPrimary, btnSecondary, DepartmentName, ErrorNote, inputCls, StatusStepper } from "./shared";
 
 function Success({ result, onAnother, onTrack }) {
   const { t } = useI18n();
+  const { user } = useAuth();
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -20,20 +22,29 @@ function Success({ result, onAnother, onTrack }) {
 
   return (
     <section className="space-y-6" aria-live="polite" data-testid="success">
-      <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-300 p-6 text-center space-y-3">
-        <h2 className="text-2xl font-bold text-emerald-900">{t("success.title")}</h2>
+      <div className="rounded-2xl bg-brand-50 border-2 border-brand-300 p-6 text-center space-y-3">
+        <h2 className="text-2xl font-bold text-brand-900">{t("success.title")}</h2>
         <p className="text-base text-slate-700">{t("success.number")}</p>
         <p className="text-3xl font-mono font-bold tracking-wider text-slate-900 break-all" data-testid="complaint-number">
           {result.complaint_id}
         </p>
         <p className="text-base text-slate-700">{t("success.save")}</p>
+        {user ? (
+          <p className="text-sm font-semibold text-brand-900" data-testid="saved-note">
+            {t("report.saved")} <a className="underline" href="#/history">{t("nav.history")}</a>
+          </p>
+        ) : (
+          <p className="text-sm text-slate-600" data-testid="login-tip">
+            <a className="font-semibold underline" href="#/login">{t("report.loginTip")}</a>
+          </p>
+        )}
         <button type="button" className={btnSecondary} onClick={copy}>
           {copied ? <Check className="w-5 h-5" aria-hidden="true" /> : <Copy className="w-5 h-5" aria-hidden="true" />}
           {copied ? t("success.copied") : t("success.copy")}
         </button>
       </div>
 
-      <div className="rounded-2xl bg-white border-2 border-slate-200 p-5 space-y-4">
+      <div className="rounded-2xl bg-surface border-2 border-slate-200 p-5 space-y-4">
         <p className="text-lg font-semibold text-slate-900">
           {t("success.sentTo", { dept: "" })}
           <DepartmentName id={result.department_id} fallback={result.department_name} />
@@ -114,7 +125,6 @@ export default function ReportTab({ onTrack }) {
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
       <div>
-        <h2 className="text-2xl font-bold text-slate-900">{t("report.title")}</h2>
         <p className="text-base text-slate-600 mt-1">{t("report.hint")}</p>
       </div>
 
@@ -155,11 +165,10 @@ export default function ReportTab({ onTrack }) {
 
       <ErrorNote message={error} />
 
-      <button type="submit" disabled={busy} className={`${btnPrimary} w-full sm:w-auto text-lg`}>
+      <button type="submit" disabled={busy} className={`${btnPrimary} w-full text-lg`}>
         <Send className="w-5 h-5" aria-hidden="true" />
         {busy ? t("report.sending") : t("report.submit")}
       </button>
-      <p className="text-sm text-slate-500">{t("footer.privacy")}</p>
     </form>
   );
 }

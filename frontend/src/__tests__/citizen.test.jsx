@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, errorKey, publicApi } from "../api";
 import { parseRoute } from "../App";
-import CitizenApp from "../citizen/CitizenApp";
+import SiteApp from "../site/SiteApp";
 import DuplicateHint from "../citizen/DuplicateHint";
 import NearbyTab from "../citizen/NearbyTab";
 import ReportTab from "../citizen/ReportTab";
@@ -20,6 +20,7 @@ const SUBMITTED = { complaint_id: "CMP-1A2B3C", department_id: "roads_potholes",
 beforeEach(() => {
   localStorage.clear();
   vi.spyOn(publicApi, "getWards").mockResolvedValue(["Ward 12"]);
+  vi.spyOn(publicApi, "getIssues").mockResolvedValue([]);
 });
 afterEach(() => {
   cleanup();
@@ -62,9 +63,14 @@ describe("languages", () => {
 
 describe("routing", () => {
   it("parses citizen, track, officer and internal routes", () => {
-    expect(parseRoute("")).toMatchObject({ name: "citizen", tab: "report" });
+    expect(parseRoute("")).toMatchObject({ name: "citizen", tab: "home" });
+    expect(parseRoute("#/report")).toMatchObject({ name: "citizen", tab: "report" });
+    expect(parseRoute("#/login")).toMatchObject({ name: "citizen", tab: "login" });
+    expect(parseRoute("#/signup")).toMatchObject({ name: "citizen", tab: "signup" });
+    expect(parseRoute("#/history")).toMatchObject({ name: "citizen", tab: "history" });
+    expect(parseRoute("#/track")).toEqual({ name: "citizen", tab: "track", trackId: "" });
     expect(parseRoute("#/track/cmp-1a2b3c")).toEqual({ name: "citizen", tab: "track", trackId: "CMP-1A2B3C" });
-    expect(parseRoute("#/track/<script>")).toMatchObject({ name: "citizen", tab: "report" });
+    expect(parseRoute("#/track/<script>")).toMatchObject({ name: "citizen", tab: "home" });
     expect(parseRoute("#/nearby")).toMatchObject({ name: "citizen", tab: "nearby" });
     expect(parseRoute("#/officer")).toEqual({ name: "officer" });
     expect(parseRoute("#/internal")).toEqual({ name: "internal" });
@@ -164,7 +170,7 @@ describe("ReportTab", () => {
 
 describe("whole citizen app", () => {
   it("switches the whole interface to Hindi and remembers it", () => {
-    wrap(<CitizenApp />);
+    wrap(<SiteApp tab="home" />);
     fireEvent.click(screen.getByText("हिन्दी"));
     expect(screen.getAllByText("समस्या बताएं").length).toBeGreaterThan(0);
     expect(document.documentElement.lang).toBe("hi");
@@ -172,7 +178,7 @@ describe("whole citizen app", () => {
   });
 
   it("shows no technical wording anywhere on the first screen", () => {
-    wrap(<CitizenApp />);
+    wrap(<SiteApp tab="home" />);
     expect(document.body.textContent).not.toMatch(JARGON);
   });
 });

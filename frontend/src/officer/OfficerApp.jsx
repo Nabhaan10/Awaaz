@@ -1,3 +1,4 @@
+import ThemeToggle from "../theme/ThemeToggle";
 import React, { useCallback, useEffect, useState } from "react";
 import { Landmark, LogOut } from "lucide-react";
 import { api, officerSession } from "../api";
@@ -29,16 +30,16 @@ export function OfficerLogin({ onLoggedIn, title = "Officer sign in" }) {
   }
 
   return (
-    <div className="min-h-screen bg-stone-50 flex items-center justify-center p-4">
-      <form onSubmit={submit} className="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
-        <div className="flex items-center gap-2 text-emerald-800">
+    <div className="min-h-screen bg-canvas flex items-center justify-center p-4">
+      <form onSubmit={submit} className="w-full max-w-sm bg-surface rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
+        <div className="flex items-center gap-2 text-brand-900">
           <Landmark className="w-7 h-7" aria-hidden="true" />
           <h1 className="text-xl font-bold">{title}</h1>
         </div>
         <label className="block text-sm font-medium text-slate-700" htmlFor="officer-key">Access key</label>
         <input id="officer-key" type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="current-password" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base" />
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-        <button type="submit" disabled={busy || !key.trim()} className="w-full rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 disabled:opacity-60">
+        <button type="submit" disabled={busy || !key.trim()} className="w-full rounded-lg bg-brand-700 hover:bg-brand-800 text-white font-semibold py-2.5 disabled:opacity-60">
           {busy ? "Checking…" : "Sign in"}
         </button>
         <a href="#/" className="block text-center text-sm text-slate-500 hover:underline">Back to citizen page</a>
@@ -95,21 +96,24 @@ export default function OfficerApp() {
   ];
 
   return (
-    <div className="min-h-screen bg-stone-50 text-slate-900">
-      <header className="bg-emerald-800 text-white">
+    <div className="min-h-screen bg-canvas text-slate-900">
+      <header className="bg-surface border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Landmark className="w-6 h-6" aria-hidden="true" />
+            <span className="w-9 h-9 rounded-lg bg-brand-600 text-white inline-flex items-center justify-center"><Landmark className="w-5 h-5" aria-hidden="true" /></span>
             <h1 className="text-lg font-bold">PolyDesk · Officer desk</h1>
           </div>
-          <button type="button" onClick={logout} className="inline-flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600">
-            <LogOut className="w-4 h-4" aria-hidden="true" /> Sign out
-          </button>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <button type="button" onClick={logout} className="inline-flex items-center gap-1.5 text-sm font-medium px-3 py-2 rounded-lg border border-slate-300 text-slate-800 hover:bg-slate-100">
+              <LogOut className="w-4 h-4" aria-hidden="true" /> Sign out
+            </button>
+          </div>
         </div>
         <nav className="max-w-6xl mx-auto px-4 flex flex-wrap gap-1" aria-label="Officer sections">
           {TABS.map((t) => (
             <button key={t.id} type="button" onClick={() => setTab(t.id)} aria-current={tab === t.id ? "page" : undefined}
-              className={`px-4 py-2.5 text-sm font-medium rounded-t-lg ${tab === t.id ? "bg-stone-50 text-slate-900" : "text-emerald-50 hover:bg-emerald-700"}`}>
+              className={`px-4 py-2.5 text-sm font-medium rounded-lg mb-2 ${tab === t.id ? "bg-brand-600 text-white" : "text-slate-600 hover:bg-slate-100"}`}>
               {t.label}{t.id === "check" && queue?.total ? ` (${queue.total})` : ""}
             </button>
           ))}
@@ -120,7 +124,7 @@ export default function OfficerApp() {
         {error && <p role="alert" className="rounded-lg bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm">{error}</p>}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {kpi.map(([label, value]) => (
-            <div key={label} className="bg-white rounded-xl border border-slate-200 p-4">
+            <div key={label} className="bg-surface rounded-xl border border-slate-200 p-4">
               <div className="text-sm text-slate-600">{label}</div>
               <div className="text-2xl font-bold text-slate-900 mt-1">{value}</div>
             </div>

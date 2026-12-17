@@ -37,11 +37,11 @@ export default function SearchTab({ departments }) {
       </div>
       <form onSubmit={run} className="flex flex-col sm:flex-row gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" placeholder="Example: water pipe burst" className="flex-1 rounded-lg border border-slate-300 px-4 py-2.5 text-base" />
-        <select aria-label="Department" value={dept} onChange={(e) => setDept(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm">
+        <select aria-label="Department" value={dept} onChange={(e) => setDept(e.target.value)} className="rounded-lg border border-slate-300 bg-surface px-3 py-2.5 text-sm">
           <option value="">All departments</option>
           {departments.map((d) => <option key={d.id} value={d.id}>{d.short_name}</option>)}
         </select>
-        <button type="submit" disabled={busy} className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold px-5 py-2.5 disabled:opacity-60">
+        <button type="submit" disabled={busy} className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-700 hover:bg-brand-800 text-white font-semibold px-5 py-2.5 disabled:opacity-60">
           <Search className="w-4 h-4" aria-hidden="true" /> {busy ? "Searching…" : "Search"}
         </button>
       </form>
@@ -49,7 +49,7 @@ export default function SearchTab({ departments }) {
       {res && res.results.length === 0 && <p className="text-slate-500">Nothing found. Try different words.</p>}
       <ul className="space-y-2">
         {(res?.results ?? []).map((r) => (
-          <li key={r.complaint.id} className="rounded-xl border border-slate-200 bg-white p-4 text-sm" data-testid="search-hit">
+          <li key={r.complaint.id} className="rounded-xl border border-slate-200 bg-surface p-4 text-sm" data-testid="search-hit">
             <p className="text-base text-slate-900">{r.complaint.text}</p>
             <p className="text-xs text-slate-500 mt-1">
               {matchLabel(r.similarity)} · {r.complaint.department_name} · {r.complaint.ward} · {LANGUAGE_META[r.complaint.detected_language]?.name || r.complaint.detected_language} · {r.cluster_citizens_affected} people affected

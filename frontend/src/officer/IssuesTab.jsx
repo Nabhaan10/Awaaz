@@ -68,7 +68,7 @@ export default function IssuesTab({ clusters, departments, onDataChanged }) {
     }
   }
 
-  const sel = "text-sm rounded-lg border border-slate-300 bg-white px-3 py-2";
+  const sel = "text-sm rounded-lg border border-slate-300 bg-surface px-3 py-2";
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -86,7 +86,7 @@ export default function IssuesTab({ clusters, departments, onDataChanged }) {
             <option value="">All statuses</option>
             {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
-          <button type="button" onClick={download} className="inline-flex items-center gap-1.5 text-sm font-semibold px-3 py-2 rounded-lg bg-slate-900 text-white hover:bg-slate-800">
+          <button type="button" onClick={download} className="inline-flex items-center gap-1.5 text-sm font-semibold px-3 py-2 rounded-lg bg-zinc-900 text-white hover:bg-slate-800">
             <Download className="w-4 h-4" aria-hidden="true" /> Download list (CSV)
           </button>
         </div>
@@ -98,13 +98,13 @@ export default function IssuesTab({ clusters, departments, onDataChanged }) {
         const isOpen = open === c.cluster_id;
         const rel = related[c.cluster_id];
         return (
-          <article key={c.cluster_id} className="rounded-xl border border-slate-200 bg-white" data-testid="issue">
+          <article key={c.cluster_id} className="rounded-xl border border-slate-200 bg-surface" data-testid="issue">
             <div className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="space-y-1.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className={`px-2.5 py-0.5 rounded-full border font-semibold ${PRIORITY_STYLE[c.priority]}`}>{PRIORITY_LABEL[c.priority]}</span>
                   <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-800 font-medium">{c.department_name}</span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-semibold">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-zinc-900 text-white font-semibold">
                     <Users className="w-3 h-3" aria-hidden="true" /> {c.citizens_affected} people
                   </span>
                   <span className="text-slate-500 font-mono">{c.cluster_id}</span>
@@ -145,7 +145,7 @@ export default function IssuesTab({ clusters, departments, onDataChanged }) {
                         disabled={busy === item.id}
                         onChange={(e) => changeDepartment(item.id, e.target.value)}
                         aria-label={`Department for ${item.id}`}
-                        className="ml-2 text-xs rounded border border-slate-300 bg-white px-2 py-1"
+                        className="ml-2 text-xs rounded border border-slate-300 bg-surface px-2 py-1"
                       >
                         {departments.map((d) => <option key={d.id} value={d.id}>{d.short_name}</option>)}
                       </select>
@@ -153,7 +153,7 @@ export default function IssuesTab({ clusters, departments, onDataChanged }) {
                   </div>
                 ))}
                 {!rel ? (
-                  <button type="button" onClick={() => showSimilar(c.cluster_id)} className="text-sm font-medium text-emerald-800 hover:underline">
+                  <button type="button" onClick={() => showSimilar(c.cluster_id)} className="text-sm font-medium text-brand-900 hover:underline">
                     Show similar issues
                   </button>
                 ) : rel.loading ? (

@@ -81,7 +81,7 @@ export default function TrackTab({ initialId = "" }) {
       <ErrorNote message={error} />
 
       {info && (
-        <section className="rounded-2xl bg-white border-2 border-slate-200 p-5 space-y-5" aria-live="polite" data-testid="track-result">
+        <section className="rounded-2xl bg-surface border-2 border-slate-200 p-5 space-y-5" aria-live="polite" data-testid="track-result">
           <p className="text-xl font-bold text-slate-900"><DepartmentName id={info.department_id} fallback={info.department_name} /></p>
           <StatusStepper status={info.status} />
           <p className="text-lg text-slate-800">{t(`status.${info.status}`)}</p>
@@ -92,7 +92,7 @@ export default function TrackTab({ initialId = "" }) {
           {info.status === "resolved" && !noted && (
             <button type="button" className={btnSecondary} disabled={busy} onClick={notFixed}>{t("track.notFixed")}</button>
           )}
-          {noted && <p className="text-base font-semibold text-emerald-800">{t("track.notFixedDone")}</p>}
+          {noted && <p className="text-base font-semibold text-brand-900">{t("track.notFixedDone")}</p>}
         </section>
       )}
     </div>

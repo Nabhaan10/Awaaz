@@ -27,8 +27,8 @@ export default function InternalApp() {
   return (
     <div className="min-h-screen bg-slate-50 p-4 max-w-7xl mx-auto space-y-4">
       <div className="flex gap-2">
-        <button type="button" onClick={() => setView("map")} className="px-3 py-1.5 text-sm rounded border bg-white">Semantic map</button>
-        <button type="button" onClick={() => setView("calls")} className="px-3 py-1.5 text-sm rounded border bg-white">Model call log</button>
+        <button type="button" onClick={() => setView("map")} className="px-3 py-1.5 text-sm rounded border bg-surface">Semantic map</button>
+        <button type="button" onClick={() => setView("calls")} className="px-3 py-1.5 text-sm rounded border bg-surface">Model call log</button>
         <a href="#/officer" className="ml-auto text-sm text-slate-500 hover:underline self-center">Officer desk</a>
       </div>
       {!data ? <p>Loading…</p> : view === "map" ? <EmbeddingMap embeddingData={data.embeddingData} departments={data.departments} /> : <ModelCallLog callStats={data.callStats} />}

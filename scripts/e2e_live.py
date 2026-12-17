@@ -51,6 +51,14 @@ with TestClient(m.app) as c:
     bulk = c.post("/api/complaints/bulk", headers=OFFICER, json={"items": [{"text": hi}, {"text": "Streetlights are dead on MG Road at night"}]}).json()
     check(bulk["embed_calls"] == 1 and bulk["imported"] == 2, "bulk import used exactly one live embed call")
 
+    tok = c.post("/api/auth/register", json={"name": "E2E Citizen", "email": "e2e@example.com", "password": "monsoon2024"}).json()["token"]
+    mine = {"Authorization": f"Bearer {tok}"}
+    own = c.post("/api/complaints", json={"text": "Streetlights are off on MG Road at night", "ward": "Ward 3"}, headers=mine).json()
+    hist = c.get("/api/me/complaints", headers=mine).json()
+    check([i["complaint_id"] for i in hist["items"]] == [own["complaint_id"]], "signed-in report appears in the citizen's own history")
+    other = c.post("/api/auth/register", json={"name": "Someone Else", "email": "else@example.com", "password": "monsoon2024"}).json()["token"]
+    check(c.get("/api/me/complaints", headers={"Authorization": f"Bearer {other}"}).json()["items"] == [], "another citizen cannot see that history")
+
     ins = c.get("/api/insights", headers=OFFICER).json()
     check(len(ins["cross_lingual_highlights"]) > 0, "cross-lingual issues exist with live vectors")
 print("LIVE E2E OK")

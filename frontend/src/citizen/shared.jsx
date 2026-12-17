@@ -3,11 +3,11 @@ import { CheckCircle2, Circle, Wrench } from "lucide-react";
 import { useI18n } from "../i18n";
 
 export const btnPrimary =
-  "inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 disabled:opacity-60 text-white text-base font-semibold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-300";
+  "inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl bg-brand-700 hover:bg-brand-800 active:bg-brand-900 disabled:opacity-60 text-white text-base font-semibold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-300";
 export const btnSecondary =
-  "inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl border-2 border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-base font-semibold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-slate-300";
+  "inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl border-2 border-slate-300 bg-surface hover:bg-slate-50 text-slate-800 text-base font-semibold transition focus:outline-none focus-visible:ring-4 focus-visible:ring-slate-300";
 export const inputCls =
-  "w-full min-h-[48px] rounded-xl border-2 border-slate-300 px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100";
+  "w-full min-h-[48px] rounded-xl border-2 border-slate-300 px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-100";
 
 export function DepartmentName({ id, fallback }) {
   const { t } = useI18n();
@@ -31,7 +31,7 @@ export function StatusStepper({ status }) {
           <li key={step} className="flex-1 flex flex-col items-center text-center gap-1" aria-current={i === current ? "step" : undefined}>
             <span
               className={`w-11 h-11 rounded-full flex items-center justify-center ${
-                done ? "bg-emerald-700 text-white" : "bg-slate-200 text-slate-500"
+                done ? "bg-brand-700 text-white" : "bg-slate-200 text-slate-500"
               }`}
             >
               <Icon className="w-6 h-6" aria-hidden="true" />

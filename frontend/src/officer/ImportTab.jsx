@@ -34,13 +34,13 @@ export default function ImportTab({ onDataChanged }) {
         <label className="text-sm text-slate-700">Area for these complaints{" "}
           <input value={ward} onChange={(e) => setWard(e.target.value)} aria-label="Area for imported complaints" className="ml-2 rounded-lg border border-slate-300 px-3 py-1.5 text-sm w-36" />
         </label>
-        <button type="button" disabled={busy || lines.length === 0} onClick={run} className="rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold px-5 py-2.5 disabled:opacity-50">
+        <button type="button" disabled={busy || lines.length === 0} onClick={run} className="rounded-lg bg-brand-700 hover:bg-brand-800 text-white font-semibold px-5 py-2.5 disabled:opacity-50">
           {busy ? "Importing…" : `Import ${lines.length} complaint${lines.length === 1 ? "" : "s"}`}
         </button>
       </div>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {result && (
-        <p className="text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg px-4 py-3" data-testid="import-result">
+        <p className="text-sm text-brand-900 bg-brand-50 border border-brand-200 rounded-lg px-4 py-3" data-testid="import-result">
           Imported {result.imported} complaints: {result.merged} joined existing issues and {result.new_clusters} started new issues.
           {result.needs_review > 0 && ` ${result.needs_review} need your check.`}
         </p>

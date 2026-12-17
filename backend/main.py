@@ -9,9 +9,10 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import numpy as np
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+import accounts
 from config import settings
 from embedder import embedder
 from engine import (
@@ -29,6 +30,14 @@ from engine import (
 )
 from insights import clusters_to_csv, compute_insights, similar_complaints
 from models import (
+    AuthResponse,
+    AuthUser,
+    DeleteAccountRequest,
+    HistoryItem,
+    HistoryResponse,
+    HistorySummary,
+    LoginRequest,
+    RegisterRequest,
     BulkRequest,
     BulkResponse,
     ClusterStatusUpdate,
@@ -179,7 +188,7 @@ app.add_middleware(
     allow_origins=list(settings.allowed_origins),
     allow_credentials=False,
     allow_methods=["GET", "POST", "PATCH"],
-    allow_headers=["Content-Type", "X-Officer-Key"],
+    allow_headers=["Content-Type", "X-Officer-Key", "Authorization"],
 )
 
 
@@ -264,6 +273,7 @@ def _ingest(
     vecs: np.ndarray,
     match_scope: str,
     threshold: float,
+    user_id: str = "",
 ) -> list[tuple[ComplaintRecord, dict[str, Any], bool]]:
     """Route + deduplicate already-embedded items into the store (atomic, zero model calls)."""
     with _write_lock:
@@ -305,6 +315,7 @@ def _ingest(
                 runner_up_departments=runner_ups,
                 cluster_id="PENDING",
                 status="open",
+                user_id=user_id,
             )
             cluster, cluster_centroids, merged = assign_complaint_to_cluster(
                 complaint_vec=vec,
@@ -354,12 +365,148 @@ def _public_submit(record: ComplaintRecord, cluster: ClusterSummary, merged: boo
     )
 
 
+# ------------------------------------------------------------------ citizen accounts
+
+
+def _bearer(authorization: str | None) -> str | None:
+    if authorization and authorization.lower().startswith("bearer "):
+        return authorization[7:].strip() or None
+    return None
+
+
+def optional_user(authorization: str | None = Header(default=None)) -> dict[str, Any] | None:
+    """The signed-in citizen, or None. A stale token simply means anonymous."""
+    return accounts.user_for_token(storage, _bearer(authorization))
+
+
+def require_user(user: dict[str, Any] | None = Depends(optional_user)) -> dict[str, Any]:
+    if not user:
+        raise HTTPException(status_code=401, detail="login_required")
+    return user
+
+
+def _auth_response(user: dict[str, Any]) -> AuthResponse:
+    token = accounts.issue_session(storage, user["id"], settings.session_days)
+    return AuthResponse(token=token, user=AuthUser(id=user["id"], name=user["name"], email=user["email"]))
+
+
+@app.post("/api/auth/register", response_model=AuthResponse)
+def register(payload: RegisterRequest, request: Request) -> AuthResponse:
+    limiter.check("register", client_id(request), settings.register_limit_per_hour, 3600)
+    name = " ".join(payload.name.split())
+    if not name:
+        raise HTTPException(status_code=400, detail="invalid_name")
+    if not accounts.valid_email(accounts.normalize_email(payload.email)):
+        raise HTTPException(status_code=400, detail="invalid_email")
+    if not accounts.valid_password(payload.password):
+        raise HTTPException(status_code=400, detail="weak_password")
+    with _write_lock:
+        if accounts.find_user_by_email(storage, payload.email):
+            raise HTTPException(status_code=409, detail="email_taken")
+        user = accounts.create_user(storage, name, payload.email, payload.password)
+        return _auth_response(user)
+
+
+@app.post("/api/auth/login", response_model=AuthResponse)
+def login(payload: LoginRequest, request: Request) -> AuthResponse:
+    email = accounts.normalize_email(payload.email)
+    limiter.check("login", client_id(request), settings.login_limit_per_10min, 600)
+    limiter.check("login-email", email, settings.login_limit_per_10min, 900)  # slows guessing across many IPs
+    user = accounts.find_user_by_email(storage, email)
+    ok = accounts.verify_password(payload.password, user["password_hash"] if user else accounts.DUMMY_HASH)
+    if not user or not ok:
+        raise HTTPException(status_code=401, detail="invalid_credentials")
+    with _write_lock:
+        return _auth_response(user)
+
+
+@app.post("/api/auth/logout", status_code=204)
+def logout(authorization: str | None = Header(default=None), user: dict[str, Any] = Depends(require_user)) -> Response:
+    with _write_lock:
+        accounts.revoke_token(storage, _bearer(authorization) or "")
+    return Response(status_code=204)
+
+
+@app.get("/api/auth/me", response_model=AuthUser)
+def me(user: dict[str, Any] = Depends(require_user)) -> AuthUser:
+    return AuthUser(id=user["id"], name=user["name"], email=user["email"])
+
+
+@app.post("/api/auth/delete-account", status_code=204)
+def delete_my_account(payload: DeleteAccountRequest, request: Request, user: dict[str, Any] = Depends(require_user)) -> Response:
+    """Erase the login. The citizen's reports stay as anonymous records so merged issues remain intact."""
+    limiter.check("login", client_id(request), settings.login_limit_per_10min, 600)
+    if not accounts.verify_password(payload.password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="invalid_credentials")
+    with _write_lock:
+        accounts.delete_account(storage, user["id"])
+    return Response(status_code=204)
+
+
+@app.get("/api/me/complaints", response_model=HistoryResponse)
+def my_complaints(
+    request: Request,
+    status: str | None = Query(default=None, pattern="^(open|in_progress|resolved)$"),
+    q: str | None = Query(default=None, max_length=100),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    user: dict[str, Any] = Depends(require_user),
+) -> HistoryResponse:
+    """The signed-in citizen's own reports, newest first, with live status. Never includes anyone else's data."""
+    limiter.check("read", client_id(request), settings.read_limit_per_10min, 600)
+    clusters = {c["cluster_id"]: c for c in storage.load_clusters()}
+    mine = [c for c in storage.load_complaints() if c.get("user_id") == user["id"]]
+    mine.sort(key=lambda c: c["created_at"], reverse=True)
+
+    def view(c: dict[str, Any]) -> HistoryItem | None:
+        clu = clusters.get(c["cluster_id"])
+        if not clu:
+            return None
+        return HistoryItem(
+            complaint_id=c["id"],
+            text=c["text"],
+            detected_language=c["detected_language"],
+            ward=c["ward"],
+            department_id=clu["department_id"],
+            department_name=clu["department_name"],
+            status=clu.get("status", "open"),
+            submitted_at=c["created_at"],
+            updated_at=clu["updated_at"],
+            issue_id=clu["cluster_id"],
+            issue_title=redact(clu["canonical_title"]),
+            people_affected=int(clu["citizens_affected"]),
+            joined_existing=bool(c.get("is_duplicate")) or c.get("channel") == "support",
+            kind="support" if c.get("channel") == "support" else "report",
+        )
+
+    items = [i for i in (view(c) for c in mine) if i]
+    summary = HistorySummary(
+        total=len(items),
+        open=sum(i.status == "open" for i in items),
+        in_progress=sum(i.status == "in_progress" for i in items),
+        resolved=sum(i.status == "resolved" for i in items),
+    )
+    needle = (q or "").strip().lower()
+    if status:
+        items = [i for i in items if i.status == status]
+    if needle:
+        items = [i for i in items if needle in f"{i.text} {i.complaint_id} {i.ward} {i.department_name}".lower()]
+    return HistoryResponse(summary=summary, matched=len(items), items=items[offset : offset + limit])
+
+
 @app.post("/api/complaints", response_model=PublicSubmitResponse)
-def submit_complaint(payload: ComplaintCreate, request: Request) -> PublicSubmitResponse:
-    """Citizen intake. Matching strictness is server policy: clients cannot tune it."""
+def submit_complaint(
+    payload: ComplaintCreate, request: Request, user: dict[str, Any] | None = Depends(optional_user)
+) -> PublicSubmitResponse:
+    """Citizen intake. Matching strictness is server policy: clients cannot tune it.
+
+    Works with or without an account; a signed-in citizen's report is saved to their history.
+    """
     limiter.check("submit", client_id(request), settings.submit_limit_per_hour, 3600)
+    if user and payload.citizen_name.strip() in ("", "Anonymous Citizen"):
+        payload.citizen_name = user["name"]
     vec = _embed_or_503([payload.text], "submit_citizen_complaint")
-    ((record, hydrated, merged),) = _ingest([payload], vec, "global", settings.dedup_threshold)
+    ((record, hydrated, merged),) = _ingest([payload], vec, "global", settings.dedup_threshold, user["id"] if user else "")
     return _public_submit(record, hydrated, merged)  # type: ignore[arg-type]
 
 
@@ -432,7 +579,9 @@ def public_wards(request: Request) -> list[str]:
 
 
 @app.post("/api/issues/{issue_id}/support", response_model=PublicSubmitResponse)
-def support_issue(issue_id: str, payload: SupportRequest, request: Request) -> PublicSubmitResponse:
+def support_issue(
+    issue_id: str, payload: SupportRequest, request: Request, user: dict[str, Any] | None = Depends(optional_user)
+) -> PublicSubmitResponse:
     """'I'm affected too': adds one more report to an existing issue with ZERO model calls.
 
     The new report reuses the stored text and vector of the issue's first report (never generated text).
@@ -463,9 +612,10 @@ def support_issue(issue_id: str, payload: SupportRequest, request: Request) -> P
             text=src["text"],
             language=src["language"],
             detected_language=src["detected_language"],
-            citizen_name=payload.citizen_name.strip() or "Anonymous Citizen",
+            citizen_name=(user["name"] if user and payload.citizen_name.strip() in ("", "Anonymous Citizen") else payload.citizen_name.strip()) or "Anonymous Citizen",
             ward=payload.ward.strip() or src["ward"],
             channel="support",
+            user_id=user["id"] if user else "",
             created_at=utc_now_iso(),
             department_id=src["department_id"],
             department_name=src["department_name"],

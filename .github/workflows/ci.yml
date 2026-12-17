@@ -113,6 +113,16 @@ jobs:
           curl -sf -H "$H" localhost:8000/api/model-calls >/dev/null
           CID=$(curl -sf -H "$H" localhost:8000/api/clusters | python -c "import json,sys; print(json.load(sys.stdin)[0]['cluster_id'])")
           curl -sf -H "$H" localhost:8000/api/clusters/$CID/related >/dev/null
+          echo "--- citizen accounts: sign up, own history, isolation, logout"
+          TOK=$(curl -sf -XPOST localhost:8000/api/auth/register -H "$J" -d '{"name":"CI Citizen","email":"ci@example.com","password":"monsoon2024"}' | python -c "import json,sys; print(json.load(sys.stdin)['token'])")
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8000/api/me/complaints)" = 401
+          curl -sf -XPOST localhost:8000/api/complaints -H "$J" -H "Authorization: Bearer $TOK" -d '{"text":"Garbage has not been collected in our street for a week"}' >/dev/null
+          curl -sf -H "Authorization: Bearer $TOK" localhost:8000/api/me/complaints | python -c "import json,sys; d=json.load(sys.stdin); assert d['summary']['total']==1 and len(d['items'])==1; t=json.dumps(d).lower(); assert 'password' not in t and 'scrypt' not in t"
+          TOK2=$(curl -sf -XPOST localhost:8000/api/auth/register -H "$J" -d '{"name":"Other","email":"other@example.com","password":"monsoon2024"}' | python -c "import json,sys; print(json.load(sys.stdin)['token'])")
+          curl -sf -H "Authorization: Bearer $TOK2" localhost:8000/api/me/complaints | python -c "import json,sys; assert json.load(sys.stdin)['items']==[]"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -XPOST localhost:8000/api/auth/login -H "$J" -d '{"email":"ci@example.com","password":"wrongpass1"}')" = 401
+          curl -sf -XPOST -H "Authorization: Bearer $TOK" localhost:8000/api/auth/logout -o /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOK" localhost:8000/api/auth/me)" = 401
           echo "--- public output leaks no personal or technical data"
           curl -sf localhost:8000/api/public/issues | python -c "import sys; t=sys.stdin.read().lower(); assert not any(w in t for w in ('citizen_name','score','similarity','embedding'))"
 
