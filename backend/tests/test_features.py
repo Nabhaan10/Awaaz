@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import main as main_mod
+from conftest import OFFICER_HEADERS
 from embedder import embedder
 from engine import apply_department_feedback, assign_complaint_to_cluster, l2_normalize_vector, rank_nearby_clusters
 from insights import clusters_to_csv, csv_safe
@@ -19,7 +20,7 @@ EN_POTHOLE = "Large potholes near Gandhi Market road are causing two-wheeler acc
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(main_mod, "storage", LocalStorage(tmp_path))
-    with TestClient(main_mod.app) as c:
+    with TestClient(main_mod.app, headers=OFFICER_HEADERS) as c:
         yield c
 
 
@@ -69,24 +70,26 @@ def test_rank_nearby_clusters_respects_ward_scope_and_threshold():
     assert rank_nearby_clusters(v, [], None, 0.9) == []
 
 
-# --- API: duplicate shield --------------------------------------------------------------------
-def test_preview_is_read_only_and_logged(client):
+# --- API: duplicate shield (public, citizen-safe) ----------------------------------------------
+def test_preview_is_read_only_and_exposes_no_technical_fields(client):
     before = client.get("/api/stats").json()
     r = client.post("/api/complaints/preview", json={"text": EN_POTHOLE, "ward": "Ward 12"})
     assert r.status_code == 200
     body = r.json()
-    assert body["model_call"]["purpose"].startswith("preview_duplicate_check")
-    assert len(body["nearby_clusters"]) <= 3 and len(body["runner_up_departments"]) == 2
+    assert set(body) == {"department_name", "already_reported", "similar_issues"}
+    assert all(set(i) == {"issue_id", "title", "department_id", "department_name", "status", "people_affected", "wards", "updated_at"}
+               for i in body["similar_issues"])
     after = client.get("/api/stats").json()
     assert (after["total_complaints"], after["total_clusters"]) == (before["total_complaints"], before["total_clusters"])
     assert after["model_calls_count"] == before["model_calls_count"] + 1
+    assert embedder.get_latest_call().purpose.startswith("preview_duplicate_check")
 
 
 def test_preview_prediction_matches_real_submit(client):
-    pv = client.post("/api/complaints/preview", json={"text": HI_POTHOLE, "dedup_threshold": 0.6}).json()
-    sub = client.post("/api/complaints", json={"text": HI_POTHOLE, "dedup_threshold": 0.6}).json()
-    assert pv["would_merge"] == sub["merged_with_existing"]
-    assert pv["department_id"] == sub["complaint"]["department_id"]
+    pv = client.post("/api/complaints/preview", json={"text": HI_POTHOLE}).json()
+    sub = client.post("/api/complaints", json={"text": HI_POTHOLE}).json()
+    assert pv["already_reported"] == sub["already_reported"]
+    assert pv["department_name"] == sub["department_name"]
 
 
 def test_preview_validation(client):
@@ -184,7 +187,7 @@ def test_department_correction_teaches_centroid_without_model_calls(client):
     changed = [i for i in range(6) if not np.allclose(old_centroids[i], new_centroids[i])]
     assert len(changed) == 1
     assert np.isclose(np.linalg.norm(new_centroids[changed[0]]), 1.0, atol=1e-5)
-    depts = {d["id"]: d for d in client.get("/api/departments").json()}
+    depts = {d["id"]: d for d in main_mod.storage.load_departments()}
     assert depts[target["id"]]["feedback_count"] == 1
 
 

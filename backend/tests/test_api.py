@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import main as main_mod
+from conftest import OFFICER_HEADERS
 from storage import LocalStorage
 
 
@@ -9,7 +10,7 @@ from storage import LocalStorage
 def client(tmp_path, monkeypatch):
     st = LocalStorage(tmp_path)
     monkeypatch.setattr(main_mod, "storage", st)
-    with TestClient(main_mod.app) as c:
+    with TestClient(main_mod.app, headers=OFFICER_HEADERS) as c:
         yield c
 
 

@@ -65,8 +65,10 @@ class Settings:
     param2_model_name: str = os.getenv("PARAM2_MODEL_NAME", "param2-embedding").strip()
     param2_dimensions: int | None = _parse_optional_int(os.getenv("PARAM2_DIMENSIONS", ""))
     param2_use_live_api: bool = _parse_bool(os.getenv("PARAM2_USE_LIVE_API"), default=False)
+    # With a live key, silently switching to the offline math fallback would mix incompatible vector
+    # spaces in the store, so a live deployment fails closed (friendly "try again") unless overridden.
     param2_fallback_on_connect_error: bool = _parse_bool(
-        os.getenv("PARAM2_FALLBACK_ON_CONNECT_ERROR"), default=True
+        os.getenv("PARAM2_FALLBACK_ON_CONNECT_ERROR"), default=not _live_key_configured()
     )
     param2_timeout_seconds: float = float(os.getenv("PARAM2_TIMEOUT_SECONDS", "30.0"))
     demo_dimensions: int = 256
@@ -90,8 +92,20 @@ class Settings:
     )
     search_min_score: float = float(os.getenv("SEARCH_MIN_SCORE", "0.20"))
 
+    # Product / security settings
+    officer_api_key: str = os.getenv("OFFICER_API_KEY", "").strip()
+    seed_demo_data: bool = _parse_bool(os.getenv("SEED_DEMO_DATA"), default=False)
+    allowed_origins: tuple[str, ...] = tuple(
+        o.strip()
+        for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
+        if o.strip()
+    )
+    submit_limit_per_hour: int = int(os.getenv("SUBMIT_LIMIT_PER_HOUR", "20"))
+    preview_limit_per_10min: int = int(os.getenv("PREVIEW_LIMIT_PER_10MIN", "40"))
+    read_limit_per_10min: int = int(os.getenv("READ_LIMIT_PER_10MIN", "120"))
+
     # Storage paths
-    data_dir: Path = BACKEND_DIR / "data"
+    data_dir: Path = Path(os.getenv("DATA_DIR", "").strip() or (BACKEND_DIR / "data"))
 
     @property
     def is_live_param2_enabled(self) -> bool:

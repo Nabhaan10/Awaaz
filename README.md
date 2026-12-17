@@ -5,6 +5,37 @@ Built for **BharatGen Embeddathon 2026 (Techfest, IIT Bombay)** — powered excl
 
 ---
 
+## Product overview
+
+PolyDesk is a complaint desk for ordinary citizens and the municipal staff who serve them.
+
+**Citizens** (the default page, no sign-up)
+- Report a problem in Hindi, Marathi, Tamil, Malayalam, English or a mix, in a screen available in all five languages (`?lang=ta` links open in a chosen language).
+- Get a complaint number and see plain progress: *Received, Work started, Fixed*.
+- If the same problem is already reported nearby, they are told in plain words and can **add their voice** instead of filing a duplicate. Supporting an issue costs no model call, and supporting a "fixed" issue reopens it.
+- Browse problems reported near them, and tap **I am affected too**.
+- Citizens never see scores, thresholds, model names or other citizens' names, and phone numbers and e-mail addresses in shared text are masked.
+
+**Officers** (`/#/officer`, behind an access key)
+- A prioritised list of *issues* (not raw complaints), with people-affected counts, status and department changes.
+- *Needs your check*: complaints the system was unsure how to route; each choice improves future routing.
+- Where problems are (area and language heatmaps), cross-language search, CSV download, and bulk import of older complaints.
+
+**Engineering view** (`/#/internal`, same key, not linked anywhere): the 2D semantic map and the full Param 2 call log used for the hackathon documentation.
+
+### Running it as a product
+
+1. `cp .env.example .env`, set `PARAM2_API_KEY`, a long random `OFFICER_API_KEY` and your real `ALLOWED_ORIGINS`.
+2. Leave `SEED_DEMO_DATA` unset: the service starts empty (departments only, no sample complaints). For a demo, set `SEED_DEMO_DATA=true`.
+3. Mount persistent storage at `DATA_DIR`.
+4. Run the API behind HTTPS and serve the built frontend (`npm run build`) from the same site (so `/api` is same-origin).
+
+Built-in protections: officer routes fail closed without the key; public endpoints are rate-limited per visitor; citizens cannot change matching strictness; if the Param 2 service is unavailable the citizen sees a friendly "try again" message and nothing is stored (it never silently switches to offline vectors); the reset endpoint is disabled outside demo mode.
+
+> **Translations:** the UI strings in `frontend/src/i18n.jsx` are static, human-written text (no translation API), but they should be reviewed by native speakers of each language before a public launch. Complaint text itself is never translated: it is matched by meaning.
+
+---
+
 ## Compliance & Architecture Guardrails
 
 1. **One AI Model Only:** `Param 2 Embedding` (via BharatGen API) is the **ONLY** AI/ML model used anywhere in the product.
@@ -33,13 +64,16 @@ Built for **BharatGen Embeddathon 2026 (Techfest, IIT Bombay)** — powered excl
 
 ---
 
-## Officer & Citizen Power Features (Phase 2)
+## Engineering notes: feature endpoints (Phase 2)
+
+Officer-only endpoints require the `X-Officer-Key` header; the citizen endpoints below are public and rate-limited.
 
 All of these are math-only on top of Param 2 vectors: no LLM, no text generation, no second model.
 
 | Feature | Endpoint | Model calls | What it does |
 | :--- | :--- | :---: | :--- |
-| **Duplicate Shield** | `POST /api/complaints/preview` | 1 | While a citizen types, shows the department it will route to and the existing clusters it would merge into (with cosine scores) *before* submitting. Prediction uses the exact same rule as the real merge. |
+| **"Already reported?" hint** | `POST /api/complaints/preview` (public) | 1 | While a citizen types, finds existing issues the complaint would join, using the exact merge rule, and returns only a plain title and people count (never scores). |
+| **Track / nearby / "I am affected too"** | `GET /api/track/{id}`, `GET /api/public/issues`, `POST /api/issues/{id}/support` (public) | 0 | Citizen status page, local problem board, and adding one more report to an issue by reusing its stored vector. Output is redacted and contains no names. |
 | **Officer feedback learning** | `POST /api/complaints/{id}/department` | 0 | Officer corrects a routing; that department's centroid is updated by an online mean (`normalize(c·w + v)`), so the router improves from corrections. Reports centroid shift and whether the complaint would now auto-route correctly. |
 | **Review queue** | `GET /api/review-queue` | 0 | Routings that are low-confidence or ambiguous (top-2 departments within `ROUTING_MARGIN_THRESHOLD`), weakest first. |
 | **More like this / Related issues** | `GET /api/complaints/{id}/similar`, `GET /api/clusters/{id}/related` | 0 | Nearest complaints and clusters from cached vectors, for merge review and context. |
@@ -61,7 +95,7 @@ Also fixed in this phase: a merged cluster's centroid previously excluded the ve
 | Initial Multilingual Corpus | `main.initialize_or_seed` | `seed_initial_complaints` | 48 | First boot / `POST /api/seed/reset` |
 | Citizen Complaint Intake | `POST /api/complaints` | `submit_citizen_complaint` | 1 | Every new citizen submission |
 | Officer Cross-Lingual Search | `POST /api/search` | `officer_search` | 1 | Every semantic search query |
-| Duplicate Shield (dry-run) | `POST /api/complaints/preview` | `preview_duplicate_check` | 1 | Citizen pauses typing / clicks *Check duplicates*; persists nothing |
+| "Already reported?" hint (dry-run) | `POST /api/complaints/preview` | `preview_duplicate_check` | 1 | Citizen pauses typing; persists nothing |
 | Bulk Ticket Import | `POST /api/complaints/bulk` | `bulk_import_complaints` | 1–200 | One batched call per import, never one per row |
 | Live API Probe | `scripts/probe_param2.py` | `api_probe` | 3 | Manual / CI `live-api-probe` job |
 | Eval: Routing Benchmark | `eval/evaluate.py` | `eval_routing_batch` | 24 | Running `python eval/evaluate.py` |
