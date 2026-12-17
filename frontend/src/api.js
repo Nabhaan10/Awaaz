@@ -78,6 +78,27 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  previewComplaint: (payload) =>
+    request("/complaints/preview", { method: "POST", body: JSON.stringify(payload) }),
+  bulkImport: (payload) =>
+    request("/complaints/bulk", { method: "POST", body: JSON.stringify(payload) }),
+  correctDepartment: (complaintId, departmentId) =>
+    request(`/complaints/${encodeURIComponent(complaintId)}/department`, {
+      method: "POST",
+      body: JSON.stringify({ department_id: departmentId }),
+    }),
+  getSimilarComplaints: (complaintId, topK = 5) =>
+    request(`/complaints/${encodeURIComponent(complaintId)}/similar?top_k=${topK}`),
+  getRelatedClusters: (clusterId, topN = 4) =>
+    request(`/clusters/${encodeURIComponent(clusterId)}/related?top_n=${topN}`),
+  getReviewQueue: () => request("/review-queue"),
+  getInsights: () => request("/insights"),
+  exportClustersUrl: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== "")
+    ).toString();
+    return `${API_BASE}/export/clusters.csv${qs ? `?${qs}` : ""}`;
+  },
   getEmbeddings2D: () => request("/embeddings/2d"),
   getModelCalls: (limit = 100) => request(`/model-calls?limit=${limit}`),
   resetSeed: () => request("/seed/reset", { method: "POST" }),

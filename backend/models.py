@@ -20,6 +20,7 @@ class DepartmentInfo(BaseModel):
     description: str
     color: str
     prototypes: list[str]
+    feedback_count: int = 0
 
 
 class DepartmentScore(BaseModel):
@@ -63,6 +64,7 @@ class ComplaintRecord(BaseModel):
     is_duplicate: bool = False
     duplicate_similarity: float = 1.0
     status: ClusterStatus = "open"
+    officer_verified: bool = False
 
 
 class ClusterSummary(BaseModel):
@@ -233,3 +235,140 @@ class DashboardStatsResponse(BaseModel):
     model_calls_count: int
     active_mode: Literal["param2_api", "demo_local"]
     last_api_error: str | None = None
+
+
+# --------------------------------------------------------------------------- #
+# Phase 2 features: duplicate shield, feedback learning, related, insights, bulk
+# --------------------------------------------------------------------------- #
+
+
+class PreviewRequest(BaseModel):
+    """Dry-run intake: route + duplicate check without persisting anything."""
+
+    text: str = Field(..., min_length=4, max_length=2000)
+    ward: str = Field(default="Ward 1", max_length=60)
+    match_scope: MatchScope = "global"
+    dedup_threshold: float | None = Field(default=None, ge=0.40, le=0.98)
+
+
+class NearbyCluster(BaseModel):
+    """An existing cluster ranked by cosine similarity to a vector."""
+
+    cluster_id: str
+    canonical_title: str
+    department_name: str
+    priority: PriorityLevel
+    citizens_affected: int
+    languages_present: list[str]
+    similarity: float
+    would_merge: bool
+
+
+class PreviewResponse(BaseModel):
+    detected_language: str
+    department_id: str
+    department_name: str
+    routing_confidence: float
+    needs_review: bool
+    runner_up_departments: list[DepartmentScore]
+    would_merge: bool
+    dedup_threshold_used: float
+    match_scope_used: MatchScope
+    nearby_clusters: list[NearbyCluster]
+    model_call: "ModelCallLogEntry | None" = None
+
+
+class RelatedClustersResponse(BaseModel):
+    cluster_id: str
+    related: list[NearbyCluster]
+
+
+class SimilarComplaintsResponse(BaseModel):
+    complaint_id: str
+    results: list[SearchResultItem]
+
+
+class DepartmentCorrection(BaseModel):
+    """Officer override of the auto-routed department (teaches the centroid)."""
+
+    department_id: str
+
+
+class CorrectionResponse(BaseModel):
+    complaint: ComplaintRecord
+    previous_department_id: str
+    previous_department_name: str
+    centroid_shift: float
+    would_now_route_correctly: bool
+    feedback_count: int
+    cluster_department_name: str
+
+
+class ReviewQueueResponse(BaseModel):
+    threshold: float
+    total: int
+    items: list[ComplaintRecord]
+
+
+class HeatmapMatrix(BaseModel):
+    rows: list[str]
+    columns: list[str]
+    values: list[list[int]]
+
+
+class WardHotspot(BaseModel):
+    ward: str
+    complaints: int
+    top_department: str
+    top_department_share: float
+
+
+class CohesionAlert(BaseModel):
+    cluster_id: str
+    canonical_title: str
+    members: int
+    weakest_complaint_id: str
+    weakest_text: str
+    weakest_similarity: float
+
+
+class CrossLingualHighlight(BaseModel):
+    cluster_id: str
+    canonical_title: str
+    languages_present: list[str]
+    citizens_affected: int
+
+
+class InsightsResponse(BaseModel):
+    ward_department: HeatmapMatrix
+    language_department: HeatmapMatrix
+    hotspots: list[WardHotspot]
+    cross_lingual_highlights: list[CrossLingualHighlight]
+    cohesion_alerts: list[CohesionAlert]
+    review_queue_size: int
+    officer_corrections: int
+    duplicates_avoided: int
+
+
+class BulkItem(BaseModel):
+    text: str = Field(..., min_length=4, max_length=2000)
+    language: LanguageCode = "auto"
+    citizen_name: str = Field(default="Anonymous Citizen", max_length=120)
+    ward: str = Field(default="Ward 1", max_length=60)
+    channel: str = Field(default="import", max_length=40)
+
+
+class BulkRequest(BaseModel):
+    items: list[BulkItem] = Field(..., min_length=1, max_length=200)
+    match_scope: MatchScope = "global"
+    dedup_threshold: float | None = Field(default=None, ge=0.40, le=0.98)
+
+
+class BulkResponse(BaseModel):
+    imported: int
+    merged: int
+    new_clusters: int
+    clusters_touched: int
+    needs_review: int
+    embed_calls: int
+    model_call: "ModelCallLogEntry | None" = None

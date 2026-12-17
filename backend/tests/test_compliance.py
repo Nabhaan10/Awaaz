@@ -33,3 +33,23 @@ def test_no_hardcoded_api_keys_in_repo():
             if pat.search(p.read_text(encoding="utf-8", errors="ignore")):
                 hits.append(str(p.relative_to(ROOT)))
     assert not hits, hits
+
+
+def test_every_model_call_purpose_is_documented_in_readme():
+    """Rule 4: each distinct embedding call site must appear in README's call table."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    purposes = set()
+    for p in PY:
+        purposes |= set(re.findall(r'purpose\s*=\s*"([a-z0-9_]+)"', p.read_text(encoding="utf-8")))
+    assert purposes, "expected to discover purpose tags"
+    missing = sorted(x for x in purposes if f"`{x}`" not in readme)
+    assert not missing, f"undocumented model-call purposes: {missing}"
+
+
+def test_embeddings_only_requested_through_embedder_boundary():
+    """New feature modules must not talk to the model; only embedder.embed_* may."""
+    for name in ("insights.py", "engine.py", "storage.py"):
+        src = (ROOT / "backend" / name).read_text(encoding="utf-8")
+        assert "httpx" not in src
+    insights = (ROOT / "backend" / "insights.py").read_text(encoding="utf-8")
+    assert "embedder" not in insights  # analytics are pure math over cached vectors

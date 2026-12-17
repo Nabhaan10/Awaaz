@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Users, ChevronDown, ChevronUp, Layers, Filter, SlidersHorizontal } from "lucide-react";
-import { LANGUAGE_META, PRIORITY_STYLE } from "../api";
+import { api, LANGUAGE_META, PRIORITY_STYLE } from "../api";
 
 export default function ClusterBoard({
   clusters,
@@ -9,11 +9,14 @@ export default function ClusterBoard({
   matchScope,
   onThresholdApply,
   onStatusChange,
+  onDataChanged,
 }) {
   const [selectedDept, setSelectedDept] = useState("");
   const [selectedPriority, setSelectedPriority] = useState("");
   const [expandedId, setExpandedId] = useState(null);
   const [updatingId, setUpdatingId] = useState(null);
+  const [related, setRelated] = useState({});
+  const [correctingId, setCorrectingId] = useState(null);
 
   const [draftThreshold, setDraftThreshold] = useState(dedupThreshold);
   const [draftScope, setDraftScope] = useState(matchScope);
@@ -31,6 +34,26 @@ export default function ClusterBoard({
       await onStatusChange(clusterId, nextStatus);
     } finally {
       setUpdatingId(null);
+    }
+  }
+
+  async function loadRelated(clusterId) {
+    setRelated((r) => ({ ...r, [clusterId]: { loading: true, items: [] } }));
+    try {
+      const res = await api.getRelatedClusters(clusterId, 4);
+      setRelated((r) => ({ ...r, [clusterId]: { loading: false, items: res.related } }));
+    } catch (err) {
+      setRelated((r) => ({ ...r, [clusterId]: { loading: false, items: [], error: err.message } }));
+    }
+  }
+
+  async function handleCorrect(complaintId, departmentId) {
+    setCorrectingId(complaintId);
+    try {
+      await api.correctDepartment(complaintId, departmentId);
+      if (onDataChanged) await onDataChanged();
+    } finally {
+      setCorrectingId(null);
     }
   }
 
@@ -84,6 +107,13 @@ export default function ClusterBoard({
             <option value="Medium">Medium (3–4)</option>
             <option value="Low">Low (1–2)</option>
           </select>
+
+          <a
+            href={api.exportClustersUrl({ department_id: selectedDept, priority: selectedPriority })}
+            className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white"
+          >
+            ⬇ CSV
+          </a>
         </div>
       </div>
 
@@ -260,11 +290,51 @@ export default function ClusterBoard({
                           </div>
                           <p className="text-slate-800 text-sm">{item.text}</p>
                         </div>
-                        <span className="font-mono text-slate-500 shrink-0">
-                          {item.id} ({(item.duplicate_similarity * 100).toFixed(1)}%)
-                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <select
+                            value={item.department_id}
+                            disabled={correctingId === item.id}
+                            onChange={(e) => handleCorrect(item.id, e.target.value)}
+                            aria-label={`Department for ${item.id}`}
+                            title="Correct the routing: teaches the department centroid"
+                            className="text-[11px] rounded border border-slate-300 bg-white px-1.5 py-1"
+                          >
+                            {departments.map((d) => (
+                              <option key={d.id} value={d.id}>{d.short_name}</option>
+                            ))}
+                          </select>
+                          <span className="font-mono text-slate-500">
+                            {item.id} ({(item.duplicate_similarity * 100).toFixed(1)}%)
+                          </span>
+                        </div>
                       </div>
                     ))}
+
+                    <div className="pt-2">
+                      {!related[cluster.cluster_id] ? (
+                        <button
+                          type="button"
+                          onClick={() => loadRelated(cluster.cluster_id)}
+                          className="text-xs font-medium text-indigo-700 hover:underline"
+                        >
+                          Show related issues (cosine, no model call)
+                        </button>
+                      ) : related[cluster.cluster_id].loading ? (
+                        <span className="text-xs text-slate-500">Finding related issues…</span>
+                      ) : (
+                        <ul className="space-y-1 text-xs" data-testid="related-list">
+                          {related[cluster.cluster_id].items.map((r) => (
+                            <li key={r.cluster_id} className="flex justify-between gap-2">
+                              <span className="truncate text-slate-700">
+                                <span className="font-mono text-slate-400 mr-1.5">{r.cluster_id}</span>
+                                {r.canonical_title}
+                              </span>
+                              <span className="font-mono text-slate-500 shrink-0">{r.similarity.toFixed(3)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>

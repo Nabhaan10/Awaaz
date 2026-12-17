@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Send, Sparkles, CheckCircle2, GitMerge, AlertCircle, Globe2, Award } from "lucide-react";
 import { api, LANGUAGE_META, PRIORITY_STYLE } from "../api";
+import DuplicateShield from "./DuplicateShield";
 
 const SAMPLE_PRESETS = [
   {
@@ -77,6 +78,7 @@ export default function SubmitComplaint({ dedupThreshold = 0.78, matchScope = "g
         dedup_threshold: dedupThreshold,
       });
       setResult(res);
+      setText(""); // keeps the Duplicate Shield from matching the complaint we just filed
       if (onSubmitted) await onSubmitted(res);
     } catch (err) {
       setError(err.message || "Failed to submit complaint");
@@ -147,6 +149,8 @@ export default function SubmitComplaint({ dedupThreshold = 0.78, matchScope = "g
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
             />
           </div>
+
+          <DuplicateShield text={text} ward={ward} scope={scope} threshold={dedupThreshold} />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div>

@@ -33,6 +33,24 @@ Built for **BharatGen Embeddathon 2026 (Techfest, IIT Bombay)** — powered excl
 
 ---
 
+## Officer & Citizen Power Features (Phase 2)
+
+All of these are math-only on top of Param 2 vectors: no LLM, no text generation, no second model.
+
+| Feature | Endpoint | Model calls | What it does |
+| :--- | :--- | :---: | :--- |
+| **Duplicate Shield** | `POST /api/complaints/preview` | 1 | While a citizen types, shows the department it will route to and the existing clusters it would merge into (with cosine scores) *before* submitting. Prediction uses the exact same rule as the real merge. |
+| **Officer feedback learning** | `POST /api/complaints/{id}/department` | 0 | Officer corrects a routing; that department's centroid is updated by an online mean (`normalize(c·w + v)`), so the router improves from corrections. Reports centroid shift and whether the complaint would now auto-route correctly. |
+| **Review queue** | `GET /api/review-queue` | 0 | Low-confidence routings (below `ROUTING_CONFIDENCE_THRESHOLD`) sorted weakest first. |
+| **More like this / Related issues** | `GET /api/complaints/{id}/similar`, `GET /api/clusters/{id}/related` | 0 | Nearest complaints and clusters from cached vectors, for merge review and context. |
+| **Insights** | `GET /api/insights` | 0 | Ward × department and language × department heatmaps, ward hotspots, cross-lingual cluster highlights, and cohesion alerts (cluster members that drifted from their centroid). |
+| **Work-order CSV export** | `GET /api/export/clusters.csv` | 0 | One row per cluster (filterable); formula-injection-safe because citizen text is untrusted. |
+| **Bulk import** | `POST /api/complaints/bulk` | 1 | Up to 200 legacy tickets embedded in a single batched call, then routed and deduplicated. |
+
+Also fixed in this phase: a merged cluster's centroid previously excluded the vector that had just been merged (it was not the running mean the spec requires); mutating endpoints are now serialised with a write lock so concurrent submissions cannot lose writes.
+
+---
+
 ## Every Model Call Logged (`backend/embedder.py`)
 
 `backend/embedder.py` is the **sole** module calling the Param 2 `/v1/embeddings` API. Every call logs `call_id`, `timestamp`, `purpose`, `model`, `mode` (`param2_api` or `demo_local`), `endpoint`, `batch_size`, `input_chars`, `dimensions`, `latency_ms`, `tokens_used`, `status`, `error`, and `text_previews`.
@@ -43,10 +61,15 @@ Built for **BharatGen Embeddathon 2026 (Techfest, IIT Bombay)** — powered excl
 | Initial Multilingual Corpus | `main.initialize_or_seed` | `seed_initial_complaints` | 48 | First boot / `POST /api/seed/reset` |
 | Citizen Complaint Intake | `POST /api/complaints` | `submit_citizen_complaint` | 1 | Every new citizen submission |
 | Officer Cross-Lingual Search | `POST /api/search` | `officer_search` | 1 | Every semantic search query |
+| Duplicate Shield (dry-run) | `POST /api/complaints/preview` | `preview_duplicate_check` | 1 | Citizen pauses typing / clicks *Check duplicates*; persists nothing |
+| Bulk Ticket Import | `POST /api/complaints/bulk` | `bulk_import_complaints` | 1–200 | One batched call per import, never one per row |
+| Live API Probe | `scripts/probe_param2.py` | `api_probe` | 3 | Manual / CI `live-api-probe` job |
 | Eval: Routing Benchmark | `eval/evaluate.py` | `eval_routing_batch` | 24 | Running `python eval/evaluate.py` |
 | Eval: Dedup Left Texts | `eval/evaluate.py` | `eval_dedup_left` | 16 | Running `python eval/evaluate.py` |
 | Eval: Dedup Right Texts | `eval/evaluate.py` | `eval_dedup_right` | 16 | Running `python eval/evaluate.py` |
 | Eval: Single Query Latency | `eval/evaluate.py` | `eval_single_latency` | 1 (x5) | Running `python eval/evaluate.py` |
+
+> **Zero-model-call features:** officer department correction, review queue, related clusters, "more like this", insights heatmaps, CSV export, threshold re-clustering and the 2D PCA map all reuse cached vectors in `backend/data/embeddings.npy` and make **0** embedding calls. A CI test asserts that every `purpose=` tag in code is documented in this table.
 
 > Note: Adjusting the `DEDUP_THRESHOLD` slider (`POST /api/clusters/recluster`) and rendering the 2D PCA map (`GET /api/embeddings/2d`) reuse cached NumPy vectors (`backend/data/embeddings.npy`) and make **0** embedding API calls.
 
@@ -118,6 +141,7 @@ Measured with `python eval/evaluate.py` on `eval/test_dataset.json` (40 labeled 
 | Phase | Goal | Status |
 | :--- | :--- | :---: |
 | **1. Foundation & API verification** | `scripts/probe_param2.py` live-key probe (via `embedder.py`, no fallback), pytest suite, compliance guards, CI (lint, matrix tests, eval, API smoke, frontend build, gitleaks, pip-audit, npm audit, CodeQL), transport-error fallback fix | in review |
+| **1b. Officer & citizen power features** | Duplicate Shield, officer feedback learning + review queue, related issues, insights heatmaps, CSV export, bulk import, centroid fix, write lock, frontend lint/tests, expanded CI | in review |
 | **2. Live Param 2 integration** | Point at the exact BharatGen endpoint, re-seed with real vectors, re-calibrate `DEDUP_THRESHOLD` / routing threshold on `eval/test_dataset.json`, regenerate the model-call table from the real log, retire the `demo_local` lexicon for the submission build | planned |
 | **3. Product polish & submission** | UI/e2e checks (Playwright), search/map tuning on live vectors, perf + error states, final README call-log table, demo script and deck | planned |
 
