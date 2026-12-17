@@ -1,6 +1,6 @@
-# Deploying PolyDesk
+# Deploying Awaaz
 
-PolyDesk is two pieces:
+Awaaz is two pieces:
 
 | Piece | What it is | Where it runs |
 |---|---|---|
@@ -37,10 +37,10 @@ Dashboard route (no CLI needed):
    | `OFFICER_API_KEY` | a long random string, e.g. `python3 -c "import secrets;print(secrets.token_urlsafe(32))"`; this is the officer sign-in |
    | `DATA_DIR` | `/data` |
    | `RAILWAY_RUN_UID` | `0` |
-   | `ALLOWED_ORIGINS` | your Vercel site, e.g. `https://polydesk.vercel.app` (comma-separated for several) |
+   | `ALLOWED_ORIGINS` | your Vercel site, e.g. `https://awaaz.vercel.app` (comma-separated for several) |
 
    Do **not** set `SEED_DEMO_DATA` (the service starts empty).
-5. **Settings -> Networking -> Generate Domain.** Note the URL, e.g. `https://polydesk-api-production.up.railway.app`.
+5. **Settings -> Networking -> Generate Domain.** Note the URL, e.g. `https://awaaz-api-production.up.railway.app`.
 
 CLI route (same result): `npm i -g @railway/cli`, `railway login`, `railway init`, `railway up` from `backend/`, then set the
 variables with `railway variables --set "NAME=value"` and add the volume in the dashboard.

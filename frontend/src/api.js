@@ -1,6 +1,6 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
 
-const OFFICER_KEY_STORAGE = "polydesk.officerKey";
+const OFFICER_KEY_STORAGE = "awaaz.officerKey";
 
 export const officerSession = {
   get: () => sessionStorage.getItem(OFFICER_KEY_STORAGE) || "",
@@ -8,7 +8,7 @@ export const officerSession = {
   clear: () => sessionStorage.removeItem(OFFICER_KEY_STORAGE),
 };
 
-const TOKEN_KEY = "polydesk.token";
+const TOKEN_KEY = "awaaz.token";
 
 /** The signed-in citizen's session token (kept in this browser only). */
 export const authSession = {

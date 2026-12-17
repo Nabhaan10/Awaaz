@@ -1,4 +1,4 @@
-# PolyDesk API. One process on purpose: complaints live in files on /data and rate limits are in memory,
+# Awaaz API. One process on purpose: complaints live in files on /data and rate limits are in memory,
 # so run exactly ONE replica of this container (see docs/DEPLOY.md).
 FROM python:3.12-slim
 
@@ -12,8 +12,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
-RUN useradd --system --uid 10001 polydesk && mkdir -p /data && chown polydesk /data
-USER polydesk
+RUN useradd --system --uid 10001 awaaz && mkdir -p /data && chown awaaz /data
+USER awaaz
 
 VOLUME ["/data"]
 EXPOSE 8000

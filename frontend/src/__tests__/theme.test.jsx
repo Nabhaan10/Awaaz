@@ -20,13 +20,13 @@ describe("dark mode", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: /dark mode/i }));
     expect(document.documentElement.classList.contains("dark")).toBe(true);
-    expect(localStorage.getItem("polydesk.theme")).toBe("dark");
+    expect(localStorage.getItem("awaaz.theme")).toBe("dark");
     fireEvent.click(screen.getByRole("button", { name: /light mode/i }));
     expect(document.documentElement.classList.contains("dark")).toBe(false);
   });
 
   it("a shared ?theme=dark link wins over the saved preference", () => {
-    localStorage.setItem("polydesk.theme", "light");
+    localStorage.setItem("awaaz.theme", "light");
     window.history.replaceState({}, "", "/?theme=dark");
     wrap(<ThemeToggle />);
     expect(document.documentElement.classList.contains("dark")).toBe(true);

@@ -1,4 +1,4 @@
-"""Pydantic v2 schemas for PolyDesk REST API and internal state."""
+"""Pydantic v2 schemas for Awaaz REST API and internal state."""
 
 from __future__ import annotations
 

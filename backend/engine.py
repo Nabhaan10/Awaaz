@@ -1,4 +1,4 @@
-"""Core math-only PolyDesk vector intelligence engine (per AGENTS.md):
+"""Core math-only Awaaz vector intelligence engine (per AGENTS.md):
 1. Script & code-mixed language detection (EN, HI, ML, TA, MR, code-mixed)
 2. Centroid-based department routing (+ Top-2 runner-ups)
 3. Online & batch cosine clustering for cross-lingual deduplication (global or ward-scoped)

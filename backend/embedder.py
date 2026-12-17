@@ -1,4 +1,4 @@
-"""ONLY module in PolyDesk permitted to call the Param 2 Embedding API.
+"""ONLY module in Awaaz permitted to call the Param 2 Embedding API.
 
 Every embedding request across seeding, complaint intake, cross-lingual search,
 and offline evaluation MUST pass through `embedder.embed_texts(...)` so the call

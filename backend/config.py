@@ -1,4 +1,4 @@
-"""Central configuration and threshold settings for PolyDesk."""
+"""Central configuration and threshold settings for Awaaz."""
 
 from __future__ import annotations
 
@@ -52,9 +52,9 @@ LIVE_ROUTING_MARGIN_DEFAULT = "0.035"
 
 @dataclass(frozen=True)
 class Settings:
-    """Immutable runtime settings for PolyDesk."""
+    """Immutable runtime settings for Awaaz."""
 
-    app_name: str = "PolyDesk"
+    app_name: str = "Awaaz"
     app_version: str = "1.0.0"
 
     # Param 2 Embedding API configuration
