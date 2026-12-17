@@ -110,3 +110,22 @@ Measured with `python eval/evaluate.py` on `eval/test_dataset.json` (40 labeled 
 | `TA` | 3 / 3 | 100.0% |
 | `MR` | 3 / 3 | 100.0% |
 | `CODE-MIXED` | 2 / 2 | 100.0% |
+
+---
+
+## Build Phases
+
+| Phase | Goal | Status |
+| :--- | :--- | :---: |
+| **1. Foundation & API verification** | `scripts/probe_param2.py` live-key probe (via `embedder.py`, no fallback), pytest suite, compliance guards, CI (lint, matrix tests, eval, API smoke, frontend build, gitleaks, pip-audit, npm audit, CodeQL), transport-error fallback fix | in review |
+| **2. Live Param 2 integration** | Point at the exact BharatGen endpoint, re-seed with real vectors, re-calibrate `DEDUP_THRESHOLD` / routing threshold on `eval/test_dataset.json`, regenerate the model-call table from the real log, retire the `demo_local` lexicon for the submission build | planned |
+| **3. Product polish & submission** | UI/e2e checks (Playwright), search/map tuning on live vectors, perf + error states, final README call-log table, demo script and deck | planned |
+
+### Phase 1: verify your key
+```bash
+export PARAM2_API_KEY=...   # or put it in the gitignored .env
+export PARAM2_API_URL=...   # exact URL from the BharatGen email
+python scripts/probe_param2.py   # exit 0 only when the live API answers
+pytest
+```
+In CI, add repo secrets `PARAM2_API_KEY` and `PARAM2_API_URL` to enable the `live-api-probe` job.

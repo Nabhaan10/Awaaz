@@ -265,7 +265,7 @@ class Param2Embedder:
                     text_previews=previews,
                 )
                 return vectors
-            except (httpx.ConnectError, httpx.TimeoutException, httpx.NetworkError) as exc:
+            except httpx.TransportError as exc:
                 latency_ms = round((time.perf_counter() - started) * 1000.0, 2)
                 err_msg = (
                     f"{type(exc).__name__}: {exc}. "
