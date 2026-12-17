@@ -10,6 +10,7 @@ export default function ClusterBoard({
   onThresholdApply,
   onStatusChange,
   onDataChanged,
+  defaultThreshold = 0.78,
 }) {
   const [selectedDept, setSelectedDept] = useState("");
   const [selectedPriority, setSelectedPriority] = useState("");
@@ -138,7 +139,7 @@ export default function ClusterBoard({
           />
           <div className="flex justify-between text-[11px] text-slate-500">
             <span>0.50 (Aggressive Merge)</span>
-            <span>0.78 (Default)</span>
+            <span>{defaultThreshold.toFixed(2)} (Default)</span>
             <span>0.95 (Strict Match)</span>
           </div>
         </div>
@@ -162,18 +163,18 @@ export default function ClusterBoard({
             {reclustering ? "Re-clustering..." : "Apply Threshold"}
           </button>
 
-          {Math.abs(draftThreshold - 0.78) > 0.001 && (
+          {Math.abs(draftThreshold - defaultThreshold) > 0.001 && (
             <button
               type="button"
               disabled={reclustering}
               onClick={() => {
-                setDraftThreshold(0.78);
+                setDraftThreshold(defaultThreshold);
                 setDraftScope("global");
-                handleApplyThreshold(0.78, "global");
+                handleApplyThreshold(defaultThreshold, "global");
               }}
               className="text-xs font-medium px-2.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700"
             >
-              Reset 0.78
+              Reset {defaultThreshold.toFixed(2)}
             </button>
           )}
         </div>

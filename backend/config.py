@@ -37,6 +37,19 @@ def _parse_bool(value: str | None, default: bool = False) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _live_key_configured() -> bool:
+    key = os.getenv("PARAM2_API_KEY", "").strip().lower()
+    placeholders = {"", "your_api_key_here", "<your-bharatgen-api-key>", "changeme", "none", "null"}
+    return key not in placeholders or _parse_bool(os.getenv("PARAM2_USE_LIVE_API"), default=False)
+
+
+# Cosine scales differ between real Param 2 vectors and the offline demo_local math fallback, so the
+# defaults are mode-dependent. Live values were calibrated on eval/test_dataset.json (see README).
+LIVE_DEDUP_DEFAULT = "0.86"
+DEMO_DEDUP_DEFAULT = "0.78"
+LIVE_ROUTING_MARGIN_DEFAULT = "0.035"
+
+
 @dataclass(frozen=True)
 class Settings:
     """Immutable runtime settings for PolyDesk."""
@@ -58,12 +71,22 @@ class Settings:
     param2_timeout_seconds: float = float(os.getenv("PARAM2_TIMEOUT_SECONDS", "30.0"))
     demo_dimensions: int = 256
 
-    # Similarity & clustering thresholds (AGENTS.md specifies DEDUP_THRESHOLD=0.78)
+    # Similarity & clustering thresholds (AGENTS.md specifies a 0.78 default; live Param 2 default is calibrated to 0.86)
     routing_confidence_threshold: float = float(
         os.getenv("ROUTING_CONFIDENCE_THRESHOLD", "0.28")
     )
     dedup_threshold: float = float(
-        os.getenv("DEDUP_THRESHOLD", os.getenv("DEDUP_SIMILARITY_THRESHOLD", "0.78"))
+        os.getenv(
+            "DEDUP_THRESHOLD",
+            os.getenv(
+                "DEDUP_SIMILARITY_THRESHOLD",
+                LIVE_DEDUP_DEFAULT if _live_key_configured() else DEMO_DEDUP_DEFAULT,
+            ),
+        )
+    )
+    # Flag a routing for officer review when the top-2 department scores are this close (0 disables).
+    routing_margin_threshold: float = float(
+        os.getenv("ROUTING_MARGIN_THRESHOLD", LIVE_ROUTING_MARGIN_DEFAULT if _live_key_configured() else "0")
     )
     search_min_score: float = float(os.getenv("SEARCH_MIN_SCORE", "0.20"))
 

@@ -306,6 +306,7 @@ class CorrectionResponse(BaseModel):
 
 class ReviewQueueResponse(BaseModel):
     threshold: float
+    margin_threshold: float = 0.0
     total: int
     items: list[ComplaintRecord]
 
