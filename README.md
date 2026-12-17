@@ -187,6 +187,20 @@ Caveat: 32 pairs is a small sample, and the gap between the hardest negative (0.
 
 ---
 
+## Languages tested
+
+English, Hindi (हिन्दी), Marathi (मराठी), Tamil (தமிழ்), Malayalam (മലയാളം), and code-mixed text (for example Hindi written with English words). Per-language routing results are in the evaluation table above. We did not test the other scheduled languages.
+
+## Credits
+
+**Team Awaaz**
+- RAZIN M
+- Nabaan Abudullah
+
+**Built with:** [Param 2 Embedding](https://bharatgen.com) by BharatGen (the only AI model in the product), FastAPI, NumPy and scikit-learn (PCA), React, Vite and Tailwind CSS. Interface layouts were explored with Google Stitch; no AI-generated content appears in the running product.
+
+Built for the BharatGen Embeddathon 2026 (Techfest, IIT Bombay).
+
 ## Build Phases
 
 | Phase | Goal | Status |
