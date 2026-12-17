@@ -65,6 +65,7 @@ class ComplaintRecord(BaseModel):
     duplicate_similarity: float = 1.0
     status: ClusterStatus = "open"
     officer_verified: bool = False
+    user_id: str = ""  # owner when filed while logged in; empty for anonymous reports
 
 
 class ClusterSummary(BaseModel):
@@ -306,6 +307,7 @@ class CorrectionResponse(BaseModel):
 
 class ReviewQueueResponse(BaseModel):
     threshold: float
+    margin_threshold: float = 0.0
     total: int
     items: list[ComplaintRecord]
 
@@ -372,3 +374,122 @@ class BulkResponse(BaseModel):
     needs_review: int
     embed_calls: int
     model_call: "ModelCallLogEntry | None" = None
+
+
+# --------------------------------------------------------------------------- #
+# Citizen-facing (public) shapes: no scores, no other citizens' names or raw texts
+# --------------------------------------------------------------------------- #
+
+
+class PublicDepartment(BaseModel):
+    id: str
+    name: str
+    short_name: str
+    color: str
+
+
+class PublicIssue(BaseModel):
+    issue_id: str
+    title: str
+    department_id: str
+    department_name: str
+    status: ClusterStatus
+    people_affected: int
+    wards: list[str]
+    updated_at: str
+
+
+class PublicSubmitResponse(BaseModel):
+    complaint_id: str
+    department_id: str
+    department_name: str
+    detected_language: str
+    already_reported: bool
+    people_affected: int
+    issue_id: str
+    issue_title: str
+    status: ClusterStatus
+
+
+class PublicPreviewResponse(BaseModel):
+    department_name: str
+    already_reported: bool
+    similar_issues: list[PublicIssue]
+
+
+class TrackResponse(BaseModel):
+    complaint_id: str
+    status: ClusterStatus
+    department_id: str
+    department_name: str
+    submitted_at: str
+    updated_at: str
+    people_affected: int
+    issue_id: str
+    issue_title: str
+
+
+class SupportRequest(BaseModel):
+    ward: str = Field(default="", max_length=60)
+    citizen_name: str = Field(default="Anonymous Citizen", max_length=120)
+
+
+# ---------------------------------------------------------------- citizen accounts
+
+
+class RegisterRequest(BaseModel):
+    name: str = Field(max_length=80)
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=200)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=200)
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str = Field(max_length=200)
+
+
+class AuthUser(BaseModel):
+    id: str
+    name: str
+    email: str
+
+
+class AuthResponse(BaseModel):
+    token: str
+    user: AuthUser
+
+
+class HistoryItem(BaseModel):
+    """One of the signed-in citizen's own reports. Contains only that citizen's own text."""
+
+    complaint_id: str
+    text: str
+    detected_language: str
+    ward: str
+    department_id: str
+    department_name: str
+    status: ClusterStatus
+    submitted_at: str
+    updated_at: str
+    issue_id: str
+    issue_title: str
+    people_affected: int
+    joined_existing: bool
+    kind: Literal["report", "support"]
+
+
+class HistorySummary(BaseModel):
+    total: int
+    open: int
+    in_progress: int
+    resolved: int
+
+
+class HistoryResponse(BaseModel):
+    summary: HistorySummary
+    matched: int
+    items: list[HistoryItem]

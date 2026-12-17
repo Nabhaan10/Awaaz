@@ -37,6 +37,19 @@ def _parse_bool(value: str | None, default: bool = False) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _live_key_configured() -> bool:
+    key = os.getenv("PARAM2_API_KEY", "").strip().lower()
+    placeholders = {"", "your_api_key_here", "<your-bharatgen-api-key>", "changeme", "none", "null"}
+    return key not in placeholders or _parse_bool(os.getenv("PARAM2_USE_LIVE_API"), default=False)
+
+
+# Cosine scales differ between real Param 2 vectors and the offline demo_local math fallback, so the
+# defaults are mode-dependent. Live values were calibrated on eval/test_dataset.json (see README).
+LIVE_DEDUP_DEFAULT = "0.86"
+DEMO_DEDUP_DEFAULT = "0.78"
+LIVE_ROUTING_MARGIN_DEFAULT = "0.035"
+
+
 @dataclass(frozen=True)
 class Settings:
     """Immutable runtime settings for PolyDesk."""
@@ -52,23 +65,52 @@ class Settings:
     param2_model_name: str = os.getenv("PARAM2_MODEL_NAME", "param2-embedding").strip()
     param2_dimensions: int | None = _parse_optional_int(os.getenv("PARAM2_DIMENSIONS", ""))
     param2_use_live_api: bool = _parse_bool(os.getenv("PARAM2_USE_LIVE_API"), default=False)
+    # With a live key, silently switching to the offline math fallback would mix incompatible vector
+    # spaces in the store, so a live deployment fails closed (friendly "try again") unless overridden.
     param2_fallback_on_connect_error: bool = _parse_bool(
-        os.getenv("PARAM2_FALLBACK_ON_CONNECT_ERROR"), default=True
+        os.getenv("PARAM2_FALLBACK_ON_CONNECT_ERROR"), default=not _live_key_configured()
     )
     param2_timeout_seconds: float = float(os.getenv("PARAM2_TIMEOUT_SECONDS", "30.0"))
     demo_dimensions: int = 256
 
-    # Similarity & clustering thresholds (AGENTS.md specifies DEDUP_THRESHOLD=0.78)
+    # Similarity & clustering thresholds (AGENTS.md specifies a 0.78 default; live Param 2 default is calibrated to 0.86)
     routing_confidence_threshold: float = float(
         os.getenv("ROUTING_CONFIDENCE_THRESHOLD", "0.28")
     )
     dedup_threshold: float = float(
-        os.getenv("DEDUP_THRESHOLD", os.getenv("DEDUP_SIMILARITY_THRESHOLD", "0.78"))
+        os.getenv(
+            "DEDUP_THRESHOLD",
+            os.getenv(
+                "DEDUP_SIMILARITY_THRESHOLD",
+                LIVE_DEDUP_DEFAULT if _live_key_configured() else DEMO_DEDUP_DEFAULT,
+            ),
+        )
+    )
+    # Flag a routing for officer review when the top-2 department scores are this close (0 disables).
+    routing_margin_threshold: float = float(
+        os.getenv("ROUTING_MARGIN_THRESHOLD", LIVE_ROUTING_MARGIN_DEFAULT if _live_key_configured() else "0")
     )
     search_min_score: float = float(os.getenv("SEARCH_MIN_SCORE", "0.20"))
 
+    # Product / security settings
+    officer_api_key: str = os.getenv("OFFICER_API_KEY", "").strip()
+    seed_demo_data: bool = _parse_bool(os.getenv("SEED_DEMO_DATA"), default=False)
+    allowed_origins: tuple[str, ...] = tuple(
+        o.strip()
+        for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
+        if o.strip()
+    )
+    submit_limit_per_hour: int = int(os.getenv("SUBMIT_LIMIT_PER_HOUR", "20"))
+    preview_limit_per_10min: int = int(os.getenv("PREVIEW_LIMIT_PER_10MIN", "40"))
+    read_limit_per_10min: int = int(os.getenv("READ_LIMIT_PER_10MIN", "120"))
+
+    # Citizen accounts
+    session_days: int = int(os.getenv("SESSION_DAYS", "30"))
+    register_limit_per_hour: int = int(os.getenv("REGISTER_LIMIT_PER_HOUR", "10"))
+    login_limit_per_10min: int = int(os.getenv("LOGIN_LIMIT_PER_10MIN", "10"))
+
     # Storage paths
-    data_dir: Path = BACKEND_DIR / "data"
+    data_dir: Path = Path(os.getenv("DATA_DIR", "").strip() or (BACKEND_DIR / "data"))
 
     @property
     def is_live_param2_enabled(self) -> bool:

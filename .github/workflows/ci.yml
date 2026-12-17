@@ -84,20 +84,47 @@ jobs:
       - run: pip install -r backend/requirements.txt
       - name: Start server and hit endpoints
         working-directory: backend
+        env:
+          OFFICER_API_KEY: ci-officer-key
+          SEED_DEMO_DATA: "true"
+          DATA_DIR: ${{ runner.temp }}/polydesk-data
         run: |
           uvicorn main:app --port 8000 &
           for i in $(seq 1 30); do curl -sf localhost:8000/api/health && break; sleep 1; done
-          curl -sf localhost:8000/api/departments | python -c "import json,sys; assert len(json.load(sys.stdin))==6"
-          curl -sf localhost:8000/api/clusters >/dev/null
-          curl -sf -XPOST localhost:8000/api/search -H 'content-type: application/json' -d '{"query":"water pipe burst"}' >/dev/null
-          curl -sf localhost:8000/api/embeddings/2d >/dev/null
-          curl -sf localhost:8000/api/model-calls >/dev/null
-          curl -sf localhost:8000/api/insights | python -c "import json,sys; d=json.load(sys.stdin); assert len(d['ward_department']['columns'])==6"
-          curl -sf localhost:8000/api/review-queue >/dev/null
-          curl -sf "localhost:8000/api/export/clusters.csv" | head -1 | grep -q '^cluster_id,priority'
-          curl -sf -XPOST localhost:8000/api/complaints/preview -H 'content-type: application/json' -d '{"text":"big potholes near the market"}' | python -c "import json,sys; d=json.load(sys.stdin); assert d['model_call'] and len(d['nearby_clusters'])>0"
-          CID=$(curl -sf localhost:8000/api/clusters | python -c "import json,sys; print(json.load(sys.stdin)[0]['cluster_id'])")
-          curl -sf "localhost:8000/api/clusters/$CID/related" >/dev/null
+          H='X-Officer-Key: ci-officer-key'
+          J='content-type: application/json'
+          echo "--- citizen endpoints work without a key"
+          curl -sf localhost:8000/api/departments | python -c "import json,sys; d=json.load(sys.stdin); assert len(d)==6 and set(d[0])=={'id','name','short_name','color'}"
+          curl -sf localhost:8000/api/public/issues | python -c "import json,sys; assert len(json.load(sys.stdin))>0"
+          curl -sf -XPOST localhost:8000/api/complaints/preview -H "$J" -d '{"text":"big potholes near the market"}' | python -c "import json,sys; d=json.load(sys.stdin); assert set(d)=={'department_name','already_reported','similar_issues'}"
+          ID=$(curl -sf -XPOST localhost:8000/api/complaints -H "$J" -d '{"text":"No water supply in our lane for two days"}' | python -c "import json,sys; print(json.load(sys.stdin)['complaint_id'])")
+          curl -sf localhost:8000/api/track/$ID | python -c "import json,sys; assert json.load(sys.stdin)['status']=='open'"
+          echo "--- officer endpoints are locked"
+          for path in /api/stats /api/clusters /api/complaints /api/insights /api/review-queue /api/model-calls /api/embeddings/2d /api/export/clusters.csv; do
+            test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8000$path)" = 401 || { echo "NOT LOCKED: $path"; exit 1; }
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' -XPOST localhost:8000/api/seed/reset)" = 401
+          echo "--- officer endpoints work with the key"
+          curl -sf -H "$H" localhost:8000/api/insights | python -c "import json,sys; d=json.load(sys.stdin); assert len(d['ward_department']['columns'])==6"
+          curl -sf -H "$H" localhost:8000/api/review-queue >/dev/null
+          curl -sf -H "$H" localhost:8000/api/export/clusters.csv | head -1 | grep -q '^cluster_id,priority'
+          curl -sf -H "$H" -XPOST localhost:8000/api/search -H "$J" -d '{"query":"water pipe burst"}' >/dev/null
+          curl -sf -H "$H" localhost:8000/api/embeddings/2d >/dev/null
+          curl -sf -H "$H" localhost:8000/api/model-calls >/dev/null
+          CID=$(curl -sf -H "$H" localhost:8000/api/clusters | python -c "import json,sys; print(json.load(sys.stdin)[0]['cluster_id'])")
+          curl -sf -H "$H" localhost:8000/api/clusters/$CID/related >/dev/null
+          echo "--- citizen accounts: sign up, own history, isolation, logout"
+          TOK=$(curl -sf -XPOST localhost:8000/api/auth/register -H "$J" -d '{"name":"CI Citizen","email":"ci@example.com","password":"monsoon2024"}' | python -c "import json,sys; print(json.load(sys.stdin)['token'])")
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8000/api/me/complaints)" = 401
+          curl -sf -XPOST localhost:8000/api/complaints -H "$J" -H "Authorization: Bearer $TOK" -d '{"text":"Garbage has not been collected in our street for a week"}' >/dev/null
+          curl -sf -H "Authorization: Bearer $TOK" localhost:8000/api/me/complaints | python -c "import json,sys; d=json.load(sys.stdin); assert d['summary']['total']==1 and len(d['items'])==1; t=json.dumps(d).lower(); assert 'password' not in t and 'scrypt' not in t"
+          TOK2=$(curl -sf -XPOST localhost:8000/api/auth/register -H "$J" -d '{"name":"Other","email":"other@example.com","password":"monsoon2024"}' | python -c "import json,sys; print(json.load(sys.stdin)['token'])")
+          curl -sf -H "Authorization: Bearer $TOK2" localhost:8000/api/me/complaints | python -c "import json,sys; assert json.load(sys.stdin)['items']==[]"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -XPOST localhost:8000/api/auth/login -H "$J" -d '{"email":"ci@example.com","password":"wrongpass1"}')" = 401
+          curl -sf -XPOST -H "Authorization: Bearer $TOK" localhost:8000/api/auth/logout -o /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOK" localhost:8000/api/auth/me)" = 401
+          echo "--- public output leaks no personal or technical data"
+          curl -sf localhost:8000/api/public/issues | python -c "import sys; t=sys.stdin.read().lower(); assert not any(w in t for w in ('citizen_name','score','similarity','embedding'))"
 
   frontend:
     name: Frontend (lint, test, build, bundle budget)

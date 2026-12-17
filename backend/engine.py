@@ -125,7 +125,8 @@ def route_embedding(
 
     top = ranked_scores[0]
     runner_ups = ranked_scores[1:3]
-    needs_review = top.score < settings.routing_confidence_threshold
+    margin = top.score - ranked_scores[1].score if len(ranked_scores) > 1 else top.score
+    needs_review = top.score < settings.routing_confidence_threshold or margin < settings.routing_margin_threshold
     return top.department_id, top.department_name, top.score, needs_review, ranked_scores, runner_ups
 
 
@@ -140,13 +141,22 @@ def compute_priority(citizens_affected: int) -> PriorityLevel:
     return "Low"
 
 
+def _snippet(text: str, limit: int = 96) -> str:
+    """First `limit` characters of existing text, cut at a word boundary (never generated)."""
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    space = cut.rfind(" ")
+    return (cut[:space] if space >= limit // 2 else cut).rstrip(" ,.;:-") + "…"
+
+
 def _make_canonical_title(complaints: list[ComplaintRecord]) -> str:
     """Strictly select an existing complaint snippet (never generate new text)."""
     for item in complaints:
         if item.detected_language == "en":
-            return item.text[:96] + ("..." if len(item.text) > 96 else "")
-    first = complaints[0].text
-    return first[:96] + ("..." if len(first) > 96 else "")
+            return _snippet(item.text)
+    return _snippet(complaints[0].text)
 
 
 def assign_complaint_to_cluster(

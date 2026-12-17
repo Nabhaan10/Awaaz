@@ -56,7 +56,7 @@ export default function EmbeddingMap({ embeddingData, departments }) {
   const variance = embeddingData?.explained_variance_ratio || [0, 0];
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+    <div className="bg-surface rounded-2xl border border-slate-200 shadow-sm p-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
@@ -73,7 +73,7 @@ export default function EmbeddingMap({ embeddingData, departments }) {
           <select
             value={filterDept}
             onChange={(e) => setFilterDept(e.target.value)}
-            className="text-xs rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white text-slate-700"
+            className="text-xs rounded-lg border border-slate-300 px-2.5 py-1.5 bg-surface text-slate-700"
           >
             <option value="">All Departments</option>
             {departments.map((d) => (
@@ -86,7 +86,7 @@ export default function EmbeddingMap({ embeddingData, departments }) {
           <select
             value={filterLang}
             onChange={(e) => setFilterLang(e.target.value)}
-            className="text-xs rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white text-slate-700"
+            className="text-xs rounded-lg border border-slate-300 px-2.5 py-1.5 bg-surface text-slate-700"
           >
             <option value="">All Languages</option>
             <option value="en">EN</option>
@@ -100,7 +100,7 @@ export default function EmbeddingMap({ embeddingData, departments }) {
       </div>
 
       {/* Interactive SVG Canvas */}
-      <div className="relative rounded-xl border border-slate-200 bg-slate-950 overflow-hidden">
+      <div className="relative rounded-xl border border-slate-200 bg-black overflow-hidden">
         <svg viewBox="0 0 680 380" className="w-full h-auto block">
           <line x1="44" y1="190" x2="636" y2="190" stroke="#1e293b" strokeDasharray="4 4" />
           <line x1="340" y1="44" x2="340" y2="336" stroke="#1e293b" strokeDasharray="4 4" />
@@ -160,7 +160,7 @@ export default function EmbeddingMap({ embeddingData, departments }) {
           ))}
         </svg>
 
-        <div className="bg-slate-900/95 border-t border-slate-800 px-4 py-2.5 text-xs text-slate-300 min-h-[44px] flex items-center justify-between gap-4">
+        <div className="bg-zinc-900/95 border-t border-zinc-800 px-4 py-2.5 text-xs text-zinc-300 min-h-[44px] flex items-center justify-between gap-4">
           {hovered ? (
             <>
               <div className="flex items-center gap-2 min-w-0">

@@ -5,6 +5,40 @@ Built for **BharatGen Embeddathon 2026 (Techfest, IIT Bombay)** — powered excl
 
 ---
 
+## Product overview
+
+PolyDesk is a complaint desk for ordinary citizens and the municipal staff who serve them.
+
+**Citizens** (a normal website: landing page, log in / sign up, history; an account is optional)
+- A landing page with an animated background and the headline "Tell us what is wrong" cycling through all five languages, then report a problem in Hindi, Marathi, Tamil, Malayalam, English or a mix (`?lang=ta` links open in a chosen language; `?theme=dark|light` sets the theme).
+- **Accounts (optional):** sign up with name, email and password; every report made while signed in, and every "I am affected too", is saved to **My complaints** with live progress, status filters and search. Reporting still works without an account. Passwords are stored as salted scrypt hashes, session tokens only as SHA-256 hashes, logins are rate-limited per IP and per email, and a citizen can delete their account (their reports stay as anonymous records).
+- Get a complaint number and see plain progress: *Received, Work started, Fixed*.
+- If the same problem is already reported nearby, they are told in plain words and can **add their voice** instead of filing a duplicate. Supporting an issue costs no model call, and supporting a "fixed" issue reopens it.
+- Browse problems reported near them, and tap **I am affected too**.
+- Citizens never see scores, thresholds, model names or other citizens' names, and phone numbers and e-mail addresses in shared text are masked.
+
+**Officers** (`/#/officer`, behind an access key)
+- A prioritised list of *issues* (not raw complaints), with people-affected counts, status and department changes.
+- *Needs your check*: complaints the system was unsure how to route; each choice improves future routing.
+- Where problems are (area and language heatmaps), cross-language search, CSV download, and bulk import of older complaints.
+
+**Engineering view** (`/#/internal`, same key, not linked anywhere): the 2D semantic map and the full Param 2 call log used for the hackathon documentation.
+
+### Running it as a product
+
+1. `cp .env.example .env`, set `PARAM2_API_KEY`, a long random `OFFICER_API_KEY` and your real `ALLOWED_ORIGINS`.
+2. Leave `SEED_DEMO_DATA` unset: the service starts empty (departments only, no sample complaints). For a demo, set `SEED_DEMO_DATA=true`.
+3. Mount persistent storage at `DATA_DIR`.
+4. Run the API behind HTTPS and serve the built frontend (`npm run build`) from the same site (so `/api` is same-origin).
+
+Citizen account endpoints: `POST /api/auth/register`, `/login`, `/logout`, `/delete-account`, `GET /api/auth/me`, `GET /api/me/complaints?status=&q=` (Bearer token). Password reset by e-mail is not built yet: it needs an e-mail provider.
+
+Built-in protections: officer routes fail closed without the key; public endpoints are rate-limited per visitor; citizens cannot change matching strictness; if the Param 2 service is unavailable the citizen sees a friendly "try again" message and nothing is stored (it never silently switches to offline vectors); the reset endpoint is disabled outside demo mode.
+
+> **Translations:** the UI strings in `frontend/src/i18n.jsx` are static, human-written text (no translation API), but they should be reviewed by native speakers of each language before a public launch. Complaint text itself is never translated: it is matched by meaning.
+
+---
+
 ## Compliance & Architecture Guardrails
 
 1. **One AI Model Only:** `Param 2 Embedding` (via BharatGen API) is the **ONLY** AI/ML model used anywhere in the product.
@@ -21,7 +55,7 @@ Built for **BharatGen Embeddathon 2026 (Techfest, IIT Bombay)** — powered excl
    - Maintains 6 municipal departments (`Water Supply`, `Roads & Potholes`, `Streetlights & Electricity`, `Waste & Sanitation`, `Drainage & Flooding`, `Public Safety & Parks`), each represented by an L2-normalized centroid of 6 multilingual prototypes.
    - Routes incoming English, Hindi, Malayalam, Tamil, Marathi, and code-mixed complaints and displays the assigned department confidence score alongside the **Top-2 Runner-Up Departments**.
 2. **Cross-Lingual Deduplication & Priority Escalation (`ClusterBoard.jsx`)**
-   - Matches incoming vectors against active cluster centroids (either **City-Wide Global** or **Same Ward Only**) at `DEDUP_THRESHOLD` (default `0.78`, adjustable live via the UI slider via `POST /api/clusters/recluster`).
+   - Matches incoming vectors against active cluster centroids (either **City-Wide Global** or **Same Ward Only**) at `DEDUP_THRESHOLD` (spec default `0.78`; **0.86** with a live key, see calibration below; adjustable live via the UI slider via `POST /api/clusters/recluster`).
    - Automatically escalates cluster priority from deduplicated `citizens_affected`:
      - `1–2` citizens → **Low**
      - `3–4` citizens → **Medium**
@@ -33,15 +67,18 @@ Built for **BharatGen Embeddathon 2026 (Techfest, IIT Bombay)** — powered excl
 
 ---
 
-## Officer & Citizen Power Features (Phase 2)
+## Engineering notes: feature endpoints (Phase 2)
+
+Officer-only endpoints require the `X-Officer-Key` header; the citizen endpoints below are public and rate-limited.
 
 All of these are math-only on top of Param 2 vectors: no LLM, no text generation, no second model.
 
 | Feature | Endpoint | Model calls | What it does |
 | :--- | :--- | :---: | :--- |
-| **Duplicate Shield** | `POST /api/complaints/preview` | 1 | While a citizen types, shows the department it will route to and the existing clusters it would merge into (with cosine scores) *before* submitting. Prediction uses the exact same rule as the real merge. |
+| **"Already reported?" hint** | `POST /api/complaints/preview` (public) | 1 | While a citizen types, finds existing issues the complaint would join, using the exact merge rule, and returns only a plain title and people count (never scores). |
+| **Track / nearby / "I am affected too"** | `GET /api/track/{id}`, `GET /api/public/issues`, `POST /api/issues/{id}/support` (public) | 0 | Citizen status page, local problem board, and adding one more report to an issue by reusing its stored vector. Output is redacted and contains no names. |
 | **Officer feedback learning** | `POST /api/complaints/{id}/department` | 0 | Officer corrects a routing; that department's centroid is updated by an online mean (`normalize(c·w + v)`), so the router improves from corrections. Reports centroid shift and whether the complaint would now auto-route correctly. |
-| **Review queue** | `GET /api/review-queue` | 0 | Low-confidence routings (below `ROUTING_CONFIDENCE_THRESHOLD`) sorted weakest first. |
+| **Review queue** | `GET /api/review-queue` | 0 | Routings that are low-confidence or ambiguous (top-2 departments within `ROUTING_MARGIN_THRESHOLD`), weakest first. |
 | **More like this / Related issues** | `GET /api/complaints/{id}/similar`, `GET /api/clusters/{id}/related` | 0 | Nearest complaints and clusters from cached vectors, for merge review and context. |
 | **Insights** | `GET /api/insights` | 0 | Ward × department and language × department heatmaps, ward hotspots, cross-lingual cluster highlights, and cohesion alerts (cluster members that drifted from their centroid). |
 | **Work-order CSV export** | `GET /api/export/clusters.csv` | 0 | One row per cluster (filterable); formula-injection-safe because citizen text is untrusted. |
@@ -61,7 +98,7 @@ Also fixed in this phase: a merged cluster's centroid previously excluded the ve
 | Initial Multilingual Corpus | `main.initialize_or_seed` | `seed_initial_complaints` | 48 | First boot / `POST /api/seed/reset` |
 | Citizen Complaint Intake | `POST /api/complaints` | `submit_citizen_complaint` | 1 | Every new citizen submission |
 | Officer Cross-Lingual Search | `POST /api/search` | `officer_search` | 1 | Every semantic search query |
-| Duplicate Shield (dry-run) | `POST /api/complaints/preview` | `preview_duplicate_check` | 1 | Citizen pauses typing / clicks *Check duplicates*; persists nothing |
+| "Already reported?" hint (dry-run) | `POST /api/complaints/preview` | `preview_duplicate_check` | 1 | Citizen pauses typing; persists nothing |
 | Bulk Ticket Import | `POST /api/complaints/bulk` | `bulk_import_complaints` | 1–200 | One batched call per import, never one per row |
 | Live API Probe | `scripts/probe_param2.py` | `api_probe` | 3 | Manual / CI `live-api-probe` job |
 | Eval: Routing Benchmark | `eval/evaluate.py` | `eval_routing_batch` | 24 | Running `python eval/evaluate.py` |
@@ -83,7 +120,7 @@ Also fixed in this phase: a merged cluster's centroid previously excluded the ve
 PARAM2_API_KEY=<your-bharatgen-api-key>
 PARAM2_API_URL=https://api-3cf4b59f.bharatgen.com/v1/embeddings
 PARAM2_MODEL_NAME=param2-embedding
-DEDUP_THRESHOLD=0.78
+# DEDUP_THRESHOLD is optional: 0.86 with a live key, 0.78 offline
 ```
 
 ### 2. Backend (FastAPI)
@@ -107,32 +144,44 @@ python eval/evaluate.py
 
 ---
 
-## Evaluation Results
+## Evaluation Results (live Param 2)
 
-Measured with `python eval/evaluate.py` on `eval/test_dataset.json` (40 labeled cases across EN, HI, ML, TA, MR, and code-mixed text). Because the placeholder hostname `api.bharatgen.com` in `.env` is unreachable until updated with the exact BharatGen event URL, the run below logged the initial DNS probe failure and evaluated in transparent `demo_local` math fallback mode:
+Measured with `python eval/evaluate.py` and a real API key on `eval/test_dataset.json` (62 labeled cases: 30 routing and 32 duplicate pairs, half of them hard negatives from the same department or place, across EN, HI, ML, TA, MR and code-mixed text). Latencies depend on network.
 
-- **Active Embedding Mode**: `demo_local` (`param2-embedding`)
-- **Total Labeled Cases**: `40` (24 routing + 16 dedup pairs)
-- **DEDUP_THRESHOLD**: `0.78`
+- **Active Embedding Mode**: `param2_api` (`param2-embedding`)
+- **Total Labeled Cases**: `62` (30 routing + 32 dedup pairs)
+- **DEDUP_THRESHOLD**: `0.86`
 
 | Metric | Score | Details |
 | :--- | :---: | :--- |
-| **Routing Accuracy** | **100.0%** | 24 / 24 complaints routed to correct department |
-| **Dedup Precision** | **100.0%** | TP=8, FP=0 |
-| **Dedup Recall** | **100.0%** | TP=8, FN=0 |
+| **Routing Accuracy** | **96.7%** | 29 / 30 complaints routed to correct department |
+| **Review-Queue Safety Net** | **1 / 1** | misroutes auto-flagged for officer review (4 of 30 flagged) |
+| **Dedup Precision** | **100.0%** | TP=16, FP=0 |
+| **Dedup Recall** | **100.0%** | TP=16, FN=0 |
 | **Dedup F1 Score** | **100.0%** | Harmonic mean across cross-lingual pairs |
-| **Avg Single-Complaint Latency** | **0.22 ms** | 1 text via `embedder.py` |
-| **Batch Routing Latency** | **7.14 ms** | 24 multilingual texts |
-| **Total Logged Model Calls** | **10** | 133 texts embedded |
+| **Avg Single-Complaint Latency** | **187.59 ms** | 1 text via `embedder.py` |
+| **Batch Routing Latency** | **1037.04 ms** | 30 multilingual texts |
+| **Total Logged Model Calls** | **9** | 135 texts embedded |
 
 | Language | Routing Correct | Routing Accuracy |
 | :--- | :---: | :---: |
-| `EN` | 6 / 6 | 100.0% |
-| `HI` | 6 / 6 | 100.0% |
-| `ML` | 4 / 4 | 100.0% |
-| `TA` | 3 / 3 | 100.0% |
-| `MR` | 3 / 3 | 100.0% |
-| `CODE-MIXED` | 2 / 2 | 100.0% |
+| `EN` | 6 / 7 | 85.7% |
+| `HI` | 7 / 7 | 100.0% |
+| `ML` | 5 / 5 | 100.0% |
+| `TA` | 4 / 4 | 100.0% |
+| `MR` | 4 / 4 | 100.0% |
+| `CODE-MIXED` | 3 / 3 | 100.0% |
+
+### How the defaults were calibrated
+
+Real Param 2 vectors sit on a higher cosine scale than the offline `demo_local` fallback, so the defaults depend on the mode (explicit `.env` values always win):
+
+| Setting | Live default | Demo default | Evidence (live vectors) |
+| :--- | :---: | :---: | :--- |
+| `DEDUP_THRESHOLD` | **0.86** | 0.78 (spec) | True duplicate pairs score >= 0.872. The hardest negative scores 0.842 (pothole vs broken footpath tiles on the same road). 0.78 let 3 of 16 negatives merge (F1 91%); 0.86 sits in the gap with 0 errors. |
+| `ROUTING_MARGIN_THRESHOLD` | **0.035** | 0 (off) | Top-department scores span only 0.75-0.91, so an absolute confidence threshold (0.28) never fires. The top-2 gap does: the one misroute has a gap of 0.012. 4 of 30 routings are flagged, including the misroute. |
+
+Caveat: 32 pairs is a small sample, and the gap between the hardest negative (0.842) and the weakest duplicate (0.872) is narrow. Re-run `python eval/evaluate.py` and adjust `DEDUP_THRESHOLD` (or use the UI slider) as the real complaint corpus grows.
 
 ---
 

@@ -24,6 +24,8 @@ class LocalStorage:
         self.clusters_path = self.data_dir / "clusters.json"
         self.departments_path = self.data_dir / "departments.json"
         self.model_calls_path = self.data_dir / "model_calls.json"
+        self.users_path = self.data_dir / "users.json"
+        self.sessions_path = self.data_dir / "sessions.json"
         self.embeddings_path = self.data_dir / "embeddings.npy"
         self.centroids_path = self.data_dir / "centroids.npy"
         self.cluster_centroids_path = self.data_dir / "cluster_centroids.npy"
@@ -68,6 +70,18 @@ class LocalStorage:
 
     def save_departments(self, departments: list[dict[str, Any]]) -> None:
         self._write_json(self.departments_path, departments)
+
+    def load_users(self) -> list[dict[str, Any]]:
+        return self._read_json(self.users_path, [])
+
+    def save_users(self, users: list[dict[str, Any]]) -> None:
+        self._write_json(self.users_path, users)
+
+    def load_sessions(self) -> list[dict[str, Any]]:
+        return self._read_json(self.sessions_path, [])
+
+    def save_sessions(self, sessions: list[dict[str, Any]]) -> None:
+        self._write_json(self.sessions_path, sessions)
 
     def load_complaints(self) -> list[dict[str, Any]]:
         return self._read_json(self.complaints_path, [])
