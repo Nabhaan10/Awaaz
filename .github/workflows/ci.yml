@@ -202,11 +202,34 @@ jobs:
           python scripts/probe_param2.py
           python scripts/e2e_live.py
 
+  docker-build:
+    name: Backend container builds and boots
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t polydesk-api backend
+      - name: Boot it like production (empty start, officer key set) and probe it
+        run: |
+          docker run -d --name api -p 8000:8000 -e OFFICER_API_KEY=ci-officer-key -e ALLOWED_ORIGINS=https://polydesk.example.app polydesk-api
+          for i in $(seq 1 40); do curl -sf localhost:8000/api/health && break; sleep 1; done
+          curl -sf localhost:8000/api/health | grep -q '"status":"ok"'
+          test "$(curl -sf localhost:8000/api/public/issues)" = "[]"
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8000/api/stats)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' -XPOST localhost:8000/api/seed/reset)" = 401
+          for i in $(seq 1 30); do s=$(docker inspect -f '{{.State.Health.Status}}' api); [ "$s" = healthy ] && break; sleep 2; done
+          echo "container health: $s"; test "$s" = healthy
+          test "$(docker exec api id -u)" != 0
+      - name: Show logs on failure
+        if: failure()
+        run: docker logs api || true
+
   # Single required check for branch protection: green only if every job above is green (or skipped by design).
   ci-pass:
     name: CI gate
     if: always()
-    needs: [lint, backend-tests, compliance, eval-demo, api-smoke, frontend, security, codeql, live-api-probe]
+    needs: [lint, backend-tests, compliance, eval-demo, api-smoke, docker-build, frontend, security, codeql, live-api-probe]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

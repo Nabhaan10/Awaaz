@@ -26,6 +26,8 @@ PolyDesk is a complaint desk for ordinary citizens and the municipal staff who s
 
 ### Running it as a product
 
+Full deployment guide (Vercel frontend + containerised API with a persistent volume): [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
 1. `cp .env.example .env`, set `PARAM2_API_KEY`, a long random `OFFICER_API_KEY` and your real `ALLOWED_ORIGINS`.
 2. Leave `SEED_DEMO_DATA` unset: the service starts empty (departments only, no sample complaints). For a demo, set `SEED_DEMO_DATA=true`.
 3. Mount persistent storage at `DATA_DIR`.
