@@ -58,8 +58,8 @@ Built for **BharatGen Embeddathon 2026 (Techfest, IIT Bombay)** — powered excl
 `.env` is gitignored. Update `PARAM2_API_URL` and `PARAM2_MODEL_NAME` in `.env` with the exact endpoint and model ID from your BharatGen email (see `.env.example` for template):
 ```env
 PARAM2_API_KEY=<your-bharatgen-api-key>
-PARAM2_API_URL=https://api.bharatgen.com/v1/embeddings
-PARAM2_MODEL_NAME=param-2-embedding
+PARAM2_API_URL=https://api-3cf4b59f.bharatgen.com/v1/embeddings
+PARAM2_MODEL_NAME=param2-embedding
 DEDUP_THRESHOLD=0.78
 ```
 
@@ -88,7 +88,7 @@ python eval/evaluate.py
 
 Measured with `python eval/evaluate.py` on `eval/test_dataset.json` (40 labeled cases across EN, HI, ML, TA, MR, and code-mixed text). Because the placeholder hostname `api.bharatgen.com` in `.env` is unreachable until updated with the exact BharatGen event URL, the run below logged the initial DNS probe failure and evaluated in transparent `demo_local` math fallback mode:
 
-- **Active Embedding Mode**: `demo_local` (`param-2-embedding`)
+- **Active Embedding Mode**: `demo_local` (`param2-embedding`)
 - **Total Labeled Cases**: `40` (24 routing + 16 dedup pairs)
 - **DEDUP_THRESHOLD**: `0.78`
 
