@@ -2,44 +2,62 @@
 
 from __future__ import annotations
 
+import threading
 import uuid
 from contextlib import asynccontextmanager
 from typing import Any
 
 import numpy as np
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from config import settings
 from embedder import embedder
 from engine import (
+    apply_department_feedback,
     assign_complaint_to_cluster,
     build_cluster_summaries,
     build_department_centroids,
     compute_pca_2d,
     detect_language,
+    rank_nearby_clusters,
     recluster_all_complaints,
     route_embedding,
     semantic_search,
     utc_now_iso,
 )
+from insights import clusters_to_csv, compute_insights, similar_complaints
 from models import (
+    BulkRequest,
+    BulkResponse,
     ClusterStatusUpdate,
     ClusterSummary,
     ComplaintCreate,
     ComplaintRecord,
+    CorrectionResponse,
     DashboardStatsResponse,
+    DepartmentCorrection,
     DepartmentInfo,
     EmbeddingMapResponse,
+    InsightsResponse,
     ModelCallStatsResponse,
+    PreviewRequest,
+    PreviewResponse,
     ReclusterRequest,
     ReclusterResponse,
+    RelatedClustersResponse,
+    ReviewQueueResponse,
     SearchRequest,
     SearchResponse,
+    SimilarComplaintsResponse,
     SubmitComplaintResponse,
 )
 from seed_data import DEPARTMENTS, SEED_COMPLAINTS
 from storage import storage
+
+
+# Serialises every read-modify-write of the JSON/NPY store (FastAPI runs sync routes in a threadpool).
+_write_lock = threading.RLock()
 
 
 def initialize_or_seed(force_reset: bool = False) -> dict[str, Any]:
@@ -221,77 +239,275 @@ def list_complaints(
     ]
 
 
+def _ingest(
+    items: list[Any],
+    vecs: np.ndarray,
+    match_scope: str,
+    threshold: float,
+) -> list[tuple[ComplaintRecord, dict[str, Any], bool]]:
+    """Route + deduplicate already-embedded items into the store (atomic, zero model calls)."""
+    with _write_lock:
+        departments = storage.load_departments()
+        centroids = storage.load_centroids()
+        complaints = storage.load_complaints()
+        clusters = storage.load_clusters()
+        embeddings = storage.load_embeddings()
+        cluster_centroids = storage.load_cluster_centroids()
+
+        if centroids is None or not departments:
+            raise HTTPException(status_code=500, detail="Department centroids are not initialized")
+
+        base = len(complaints)
+        if embeddings is None or embeddings.size == 0:
+            embeddings = np.zeros((0, vecs.shape[1]), dtype=np.float32)
+        stacked = np.vstack([embeddings[:base], vecs]).astype(np.float32)
+
+        results: list[tuple[ComplaintRecord, dict[str, Any], bool]] = []
+        for i, item in enumerate(items):
+            vec = vecs[i]
+            dept_id, dept_name, conf, needs_review, dept_scores, runner_ups = route_embedding(
+                vec, centroids, departments
+            )
+            record = ComplaintRecord(
+                id=f"CMP-{uuid.uuid4().hex[:6].upper()}",
+                text=item.text.strip(),
+                language=item.language,
+                detected_language=detect_language(item.text, declared=item.language),
+                citizen_name=item.citizen_name.strip() or "Anonymous Citizen",
+                ward=item.ward.strip() or "Ward 1",
+                channel=item.channel.strip() or "web",
+                created_at=utc_now_iso(),
+                department_id=dept_id,
+                department_name=dept_name,
+                routing_confidence=conf,
+                needs_review=needs_review,
+                department_scores=dept_scores,
+                runner_up_departments=runner_ups,
+                cluster_id="PENDING",
+                status="open",
+            )
+            cluster, cluster_centroids, merged = assign_complaint_to_cluster(
+                complaint_vec=vec,
+                complaint=record,
+                clusters=clusters,
+                cluster_centroids=cluster_centroids,
+                all_complaints=complaints,
+                all_embeddings=stacked[: base + i + 1],
+                threshold=threshold,
+                match_scope=match_scope,  # type: ignore[arg-type]
+            )
+            complaints.append(record.model_dump())
+            results.append((record, cluster, merged))
+
+        storage.save_complaints(complaints)
+        storage.save_clusters(clusters)
+        storage.save_embeddings(stacked)
+        storage.save_cluster_centroids(cluster_centroids)
+
+        return [(r, build_cluster_summaries([c], complaints)[0], m) for r, c, m in results]  # type: ignore[misc]
+
+
 @app.post("/api/complaints", response_model=SubmitComplaintResponse)
 def submit_complaint(payload: ComplaintCreate) -> SubmitComplaintResponse:
-    departments = storage.load_departments()
-    centroids = storage.load_centroids()
-    complaints = storage.load_complaints()
-    clusters = storage.load_clusters()
-    embeddings = storage.load_embeddings()
-    cluster_centroids = storage.load_cluster_centroids()
-
-    if centroids is None or not departments:
-        raise HTTPException(status_code=500, detail="Department centroids are not initialized")
-
-    vec = embedder.embed_single(payload.text, purpose="submit_citizen_complaint")
-    if embeddings is None or embeddings.size == 0:
-        updated_embeddings = vec.reshape(1, -1).astype(np.float32)
-    else:
-        updated_embeddings = np.vstack([embeddings, vec.reshape(1, -1)]).astype(np.float32)
-
-    detected_lang = detect_language(payload.text, declared=payload.language)
-    dept_id, dept_name, conf, needs_review, dept_scores, runner_ups = route_embedding(
-        vec, centroids, departments
-    )
     threshold_used = (
         payload.dedup_threshold if payload.dedup_threshold is not None else settings.dedup_threshold
     )
+    vec = embedder.embed_single(payload.text, purpose="submit_citizen_complaint")
+    call = embedder.get_latest_call()
+    (record, hydrated, merged), = _ingest(
+        [payload], vec.reshape(1, -1), payload.match_scope, threshold_used
+    )
+    return SubmitComplaintResponse(
+        complaint=record,
+        cluster=hydrated,  # type: ignore[arg-type]
+        merged_with_existing=merged,
+        dedup_threshold_used=threshold_used,
+        match_scope_used=payload.match_scope,
+        model_call=call,
+    )
 
-    now = utc_now_iso()
-    record = ComplaintRecord(
-        id=f"CMP-{uuid.uuid4().hex[:6].upper()}",
-        text=payload.text.strip(),
-        language=payload.language,
-        detected_language=detected_lang,
-        citizen_name=payload.citizen_name.strip() or "Anonymous Citizen",
-        ward=payload.ward.strip() or "Ward 1",
-        channel=payload.channel.strip() or "web",
-        created_at=now,
+
+@app.post("/api/complaints/preview", response_model=PreviewResponse)
+def preview_complaint(payload: PreviewRequest) -> PreviewResponse:
+    """Duplicate Shield: route + nearest clusters for a draft complaint. Persists nothing."""
+    departments = storage.load_departments()
+    centroids = storage.load_centroids()
+    if centroids is None or not departments:
+        raise HTTPException(status_code=500, detail="Department centroids are not initialized")
+
+    threshold_used = (
+        payload.dedup_threshold if payload.dedup_threshold is not None else settings.dedup_threshold
+    )
+    vec = embedder.embed_single(payload.text, purpose="preview_duplicate_check")
+    call = embedder.get_latest_call()
+    dept_id, dept_name, conf, needs_review, _scores, runner_ups = route_embedding(vec, centroids, departments)
+    nearby = rank_nearby_clusters(
+        vec,
+        storage.load_clusters(),
+        storage.load_cluster_centroids(),
+        threshold=threshold_used,
+        match_scope=payload.match_scope,
+        ward=payload.ward,
+        top_n=3,
+    )
+    return PreviewResponse(
+        detected_language=detect_language(payload.text),
         department_id=dept_id,
         department_name=dept_name,
         routing_confidence=conf,
         needs_review=needs_review,
-        department_scores=dept_scores,
         runner_up_departments=runner_ups,
-        cluster_id="PENDING",
-        status="open",
-    )
-
-    updated_cluster, updated_cluster_centroids, merged = assign_complaint_to_cluster(
-        complaint_vec=vec,
-        complaint=record,
-        clusters=clusters,
-        cluster_centroids=cluster_centroids,
-        all_complaints=complaints,
-        all_embeddings=updated_embeddings,
-        threshold=threshold_used,
-        match_scope=payload.match_scope,
-    )
-    complaints.append(record.model_dump())
-
-    storage.save_complaints(complaints)
-    storage.save_clusters(clusters)
-    storage.save_embeddings(updated_embeddings)
-    storage.save_cluster_centroids(updated_cluster_centroids)
-
-    hydrated = build_cluster_summaries([updated_cluster], complaints)[0]
-    return SubmitComplaintResponse(
-        complaint=record,
-        cluster=hydrated,
-        merged_with_existing=merged,
+        would_merge=any(n.would_merge for n in nearby),
         dedup_threshold_used=threshold_used,
         match_scope_used=payload.match_scope,
-        model_call=embedder.get_latest_call(),
+        nearby_clusters=nearby,
+        model_call=call,
+    )
+
+
+@app.post("/api/complaints/bulk", response_model=BulkResponse)
+def bulk_import(payload: BulkRequest) -> BulkResponse:
+    """Import many tickets with ONE batched Param 2 call, then route + dedup each."""
+    threshold_used = (
+        payload.dedup_threshold if payload.dedup_threshold is not None else settings.dedup_threshold
+    )
+    before = len(embedder.get_calls())
+    vecs = embedder.embed_texts([i.text for i in payload.items], purpose="bulk_import_complaints")
+    call = embedder.get_latest_call()
+    embed_calls = len(embedder.get_calls()) - before
+    outcomes = _ingest(payload.items, vecs, payload.match_scope, threshold_used)
+    return BulkResponse(
+        imported=len(outcomes),
+        merged=sum(1 for _, _, m in outcomes if m),
+        new_clusters=sum(1 for _, _, m in outcomes if not m),
+        clusters_touched=len({c.cluster_id for _, c, _ in outcomes}),  # type: ignore[attr-defined]
+        needs_review=sum(1 for r, _, _ in outcomes if r.needs_review),
+        embed_calls=embed_calls,
+        model_call=call,
+    )
+
+
+@app.get("/api/complaints/{complaint_id}/similar", response_model=SimilarComplaintsResponse)
+def get_similar_complaints(complaint_id: str, top_k: int = Query(default=5, ge=1, le=25)) -> SimilarComplaintsResponse:
+    """More-like-this from cached vectors (zero model calls)."""
+    hits = similar_complaints(
+        complaint_id,
+        storage.load_embeddings(),  # type: ignore[arg-type]
+        storage.load_complaints(),
+        storage.load_clusters(),
+        top_k=top_k,
+    )
+    if hits is None:
+        raise HTTPException(status_code=404, detail=f"Complaint {complaint_id} not found")
+    return SimilarComplaintsResponse(complaint_id=complaint_id, results=hits)
+
+
+@app.post("/api/complaints/{complaint_id}/department", response_model=CorrectionResponse)
+def correct_department(complaint_id: str, payload: DepartmentCorrection) -> CorrectionResponse:
+    """Officer override. Teaches the chosen department centroid (online mean) with zero model calls."""
+    with _write_lock:
+        departments = storage.load_departments()
+        centroids = storage.load_centroids()
+        complaints = storage.load_complaints()
+        clusters = storage.load_clusters()
+        embeddings = storage.load_embeddings()
+
+        c_idx = next((i for i, c in enumerate(complaints) if c["id"] == complaint_id), None)
+        if c_idx is None or embeddings is None or centroids is None or c_idx >= embeddings.shape[0]:
+            raise HTTPException(status_code=404, detail=f"Complaint {complaint_id} not found")
+        d_idx = next((i for i, d in enumerate(departments) if d["id"] == payload.department_id), None)
+        if d_idx is None:
+            raise HTTPException(status_code=404, detail=f"Department {payload.department_id} not found")
+
+        record = complaints[c_idx]
+        prev_id, prev_name = record["department_id"], record["department_name"]
+        dept = departments[d_idx]
+        vec = embeddings[c_idx]
+
+        new_centroids, shift = apply_department_feedback(
+            centroids, d_idx, vec, prior_weight=len(dept["prototypes"]) + int(dept.get("feedback_count", 0))
+        )
+        dept["feedback_count"] = int(dept.get("feedback_count", 0)) + 1
+
+        top_id, _n, _c, _r, ranked, _ru = route_embedding(vec, new_centroids, departments)
+        chosen_score = next(s.score for s in ranked if s.department_id == dept["id"])
+        record.update(
+            department_id=dept["id"],
+            department_name=dept["name"],
+            routing_confidence=chosen_score,
+            needs_review=False,
+            officer_verified=True,
+            department_scores=[s.model_dump() for s in ranked],
+            runner_up_departments=[s.model_dump() for s in ranked if s.department_id != dept["id"]][:2],
+        )
+
+        cluster = next(c for c in clusters if c["cluster_id"] == record["cluster_id"])
+        member_depts = [m for m in complaints if m["id"] in set(cluster["complaint_ids"])]
+        tally: dict[str, int] = {}
+        for m in member_depts:
+            tally[m["department_id"]] = tally.get(m["department_id"], 0) + 1
+        winner = max(tally, key=lambda k: (tally[k], k == cluster["department_id"]))
+        cluster["department_id"] = winner
+        cluster["department_name"] = next(m["department_name"] for m in member_depts if m["department_id"] == winner)
+
+        storage.save_departments(departments)
+        storage.save_centroids(new_centroids)
+        storage.save_complaints(complaints)
+        storage.save_clusters(clusters)
+
+        return CorrectionResponse(
+            complaint=ComplaintRecord(**record),
+            previous_department_id=prev_id,
+            previous_department_name=prev_name,
+            centroid_shift=round(shift, 6),
+            would_now_route_correctly=(top_id == dept["id"]),
+            feedback_count=dept["feedback_count"],
+            cluster_department_name=cluster["department_name"],
+        )
+
+
+@app.get("/api/review-queue", response_model=ReviewQueueResponse)
+def review_queue(limit: int = Query(default=50, ge=1, le=200)) -> ReviewQueueResponse:
+    """Low-confidence routings awaiting an officer's confirmation (lowest confidence first)."""
+    pending = sorted(
+        (c for c in storage.load_complaints() if c.get("needs_review") and not c.get("officer_verified")),
+        key=lambda c: c["routing_confidence"],
+    )
+    return ReviewQueueResponse(
+        threshold=settings.routing_confidence_threshold,
+        total=len(pending),
+        items=[ComplaintRecord(**c) for c in pending[:limit]],
+    )
+
+
+@app.get("/api/insights", response_model=InsightsResponse)
+def get_insights() -> InsightsResponse:
+    return compute_insights(
+        complaints=storage.load_complaints(),
+        clusters=storage.load_clusters(),
+        embeddings=storage.load_embeddings(),
+        departments=storage.load_departments(),
+        threshold=settings.dedup_threshold,
+    )
+
+
+@app.get("/api/export/clusters.csv")
+def export_clusters_csv(
+    department_id: str | None = Query(default=None),
+    priority: str | None = Query(default=None),
+    status: str | None = Query(default=None),
+) -> Response:
+    rows = [
+        c
+        for c in storage.load_clusters()
+        if (not department_id or c["department_id"] == department_id)
+        and (not priority or c["priority"] == priority)
+        and (not status or c.get("status", "open") == status)
+    ]
+    return Response(
+        content=clusters_to_csv(rows),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="polydesk-work-orders.csv"'},
     )
 
 
@@ -311,9 +527,31 @@ def list_clusters(
     return build_cluster_summaries(filtered, complaints)
 
 
+@app.get("/api/clusters/{cluster_id}/related", response_model=RelatedClustersResponse)
+def related_clusters(cluster_id: str, top_n: int = Query(default=5, ge=1, le=20)) -> RelatedClustersResponse:
+    """Closest other issue clusters by centroid cosine (zero model calls) for merge review."""
+    clusters = storage.load_clusters()
+    centroids = storage.load_cluster_centroids()
+    idx = next((i for i, c in enumerate(clusters) if c["cluster_id"] == cluster_id), None)
+    if idx is None or centroids is None or idx >= centroids.shape[0]:
+        raise HTTPException(status_code=404, detail=f"Cluster {cluster_id} not found")
+    return RelatedClustersResponse(
+        cluster_id=cluster_id,
+        related=rank_nearby_clusters(
+            centroids[idx], clusters, centroids, threshold=settings.dedup_threshold,
+            top_n=top_n, exclude_cluster_id=cluster_id,
+        ),
+    )
+
+
 @app.post("/api/clusters/recluster", response_model=ReclusterResponse)
 def recluster_clusters(payload: ReclusterRequest) -> ReclusterResponse:
     """Re-cluster all existing complaints from cached embeddings using the UI slider threshold."""
+    with _write_lock:
+        return _recluster(payload)
+
+
+def _recluster(payload: ReclusterRequest) -> ReclusterResponse:
     complaints = storage.load_complaints()
     embeddings = storage.load_embeddings()
     if embeddings is None or len(complaints) == 0:
@@ -351,6 +589,11 @@ def recluster_clusters(payload: ReclusterRequest) -> ReclusterResponse:
 
 @app.patch("/api/clusters/{cluster_id}/status", response_model=ClusterSummary)
 def update_cluster_status(cluster_id: str, payload: ClusterStatusUpdate) -> ClusterSummary:
+    with _write_lock:
+        return _update_cluster_status(cluster_id, payload)
+
+
+def _update_cluster_status(cluster_id: str, payload: ClusterStatusUpdate) -> ClusterSummary:
     clusters = storage.load_clusters()
     complaints = storage.load_complaints()
 
@@ -430,5 +673,6 @@ def get_model_calls(limit: int = Query(default=100, ge=1, le=500)) -> ModelCallS
 
 @app.post("/api/seed/reset")
 def reset_and_reseed() -> dict[str, Any]:
-    result = initialize_or_seed(force_reset=True)
+    with _write_lock:
+        result = initialize_or_seed(force_reset=True)
     return {"status": "reseeded", **result}

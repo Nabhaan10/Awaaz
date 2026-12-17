@@ -133,7 +133,7 @@ export default function SemanticSearch({ departments, onSearchExecuted }) {
           <div className="flex items-center justify-between text-xs text-slate-500 border-b border-slate-100 pb-2">
             <span>
               Found <strong>{response.total_matches}</strong> cross-lingual matches for{" "}
-              <span className="font-medium text-slate-800">"{response.query}"</span> (query lang:{" "}
+              <span className="font-medium text-slate-800">&ldquo;{response.query}&rdquo;</span> (query lang:{" "}
               {response.detected_query_language.toUpperCase()})
             </span>
             {response.model_call && (

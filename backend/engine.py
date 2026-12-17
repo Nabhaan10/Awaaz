@@ -27,6 +27,7 @@ from models import (
     EmbeddingMapResponse,
     EmbeddingPoint2D,
     MatchScope,
+    NearbyCluster,
     PriorityLevel,
     SearchResultItem,
 )
@@ -183,6 +184,9 @@ def assign_complaint_to_cluster(
     complaint_lookup = {c["id"]: c for c in all_complaints}
     complaint_lookup[complaint.id] = complaint.model_dump()
     idx_lookup = {c["id"]: i for i, c in enumerate(all_complaints)}
+    # The incoming complaint will occupy the next row of `all_embeddings`; include it so the
+    # running-mean centroid actually contains the vector that was just merged.
+    idx_lookup[complaint.id] = len(all_complaints)
 
     if best_idx >= 0:
         target = clusters[best_idx]
@@ -415,3 +419,66 @@ def compute_pca_2d(
         explained_variance_ratio=var_ratio,
         total_points=len(points),
     )
+
+
+def rank_nearby_clusters(
+    vec: np.ndarray,
+    clusters: list[dict[str, Any]],
+    cluster_centroids: np.ndarray | None,
+    threshold: float,
+    match_scope: MatchScope = "global",
+    ward: str = "",
+    top_n: int = 3,
+    exclude_cluster_id: str | None = None,
+) -> list[NearbyCluster]:
+    """Rank existing clusters by cosine similarity to `vec` (pure math, zero model calls).
+
+    `would_merge` mirrors the exact rule used by `assign_complaint_to_cluster`.
+    """
+    if cluster_centroids is None or len(clusters) == 0 or cluster_centroids.size == 0:
+        return []
+
+    sims = cluster_centroids @ vec
+    ward_norm = ward.strip().lower()
+    out: list[NearbyCluster] = []
+    for idx in np.argsort(-sims):
+        clu = clusters[int(idx)]
+        if exclude_cluster_id and clu["cluster_id"] == exclude_cluster_id:
+            continue
+        in_scope = True
+        if match_scope == "ward":
+            in_scope = ward_norm in {w.strip().lower() for w in clu.get("wards_affected", [])}
+        sim = float(sims[int(idx)])
+        out.append(
+            NearbyCluster(
+                cluster_id=clu["cluster_id"],
+                canonical_title=clu["canonical_title"],
+                department_name=clu["department_name"],
+                priority=clu["priority"],
+                citizens_affected=int(clu["citizens_affected"]),
+                languages_present=list(clu["languages_present"]),
+                similarity=round(sim, 4),
+                would_merge=bool(in_scope and sim >= threshold),
+            )
+        )
+        if len(out) >= top_n:
+            break
+    return out
+
+
+def apply_department_feedback(
+    centroids: np.ndarray,
+    dept_index: int,
+    complaint_vec: np.ndarray,
+    prior_weight: int,
+) -> tuple[np.ndarray, float]:
+    """Online centroid update from an officer correction (no model call).
+
+    new = normalize(old * w + v) where `w` is the number of vectors already folded into the
+    centroid (prototypes + earlier corrections). Returns (new_centroids, cosine(old, new)).
+    """
+    updated = centroids.copy()
+    old = centroids[dept_index]
+    new = l2_normalize_vector(old * float(max(prior_weight, 1)) + complaint_vec)
+    updated[dept_index] = new
+    return updated, float(old @ new)

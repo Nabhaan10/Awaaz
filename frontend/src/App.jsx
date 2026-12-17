@@ -8,6 +8,7 @@ import {
   Compass,
   Languages,
   AlertTriangle,
+  BarChart3,
 } from "lucide-react";
 import { api, LANGUAGE_META } from "./api";
 import SubmitComplaint from "./components/SubmitComplaint";
@@ -15,6 +16,7 @@ import ClusterBoard from "./components/ClusterBoard";
 import SemanticSearch from "./components/SemanticSearch";
 import EmbeddingMap from "./components/EmbeddingMap";
 import ModelCallLog from "./components/ModelCallLog";
+import Insights from "./components/Insights";
 
 export default function App() {
   const [activeTab, setActiveTab] = useState("command");
@@ -175,6 +177,19 @@ export default function App() {
 
           <button
             type="button"
+            onClick={() => setActiveTab("insights")}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-t-xl transition ${
+              activeTab === "insights"
+                ? "bg-slate-50 text-slate-900"
+                : "text-slate-300 hover:text-white hover:bg-slate-900"
+            }`}
+          >
+            <BarChart3 className="w-4 h-4" />
+            Insights &amp; Review
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveTab("telemetry")}
             className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-t-xl transition ${
               activeTab === "telemetry"
@@ -270,6 +285,7 @@ export default function App() {
                   matchScope={matchScope}
                   onThresholdApply={handleThresholdApply}
                   onStatusChange={handleStatusChange}
+                  onDataChanged={loadAll}
                 />
               </div>
             )}
@@ -285,6 +301,8 @@ export default function App() {
             {activeTab === "map" && (
               <EmbeddingMap embeddingData={embeddingData} departments={departments} />
             )}
+
+            {activeTab === "insights" && <Insights departments={departments} onDataChanged={loadAll} />}
 
             {activeTab === "telemetry" && <ModelCallLog callStats={callStats} />}
           </>

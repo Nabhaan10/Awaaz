@@ -14,6 +14,7 @@ jobs:
   lint:
     name: Lint (ruff)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,6 +25,7 @@ jobs:
   backend-tests:
     name: Backend tests (py${{ matrix.python }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix: { python: ["3.10", "3.11", "3.12", "3.13"] }
@@ -40,6 +42,7 @@ jobs:
   compliance:
     name: Hackathon compliance (one model, one boundary)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -51,11 +54,18 @@ jobs:
           ! grep -RniE "openai|anthropic|google-generativeai|sentence-transformers|transformers|torch|tensorflow|whisper|langchain|cohere" backend/requirements.txt frontend/package.json
       - name: Only embedder.py may reference the Param 2 endpoint
         run: |
-          ! grep -RnE "PARAM2_API_URL|param2_api_url|/v1/embeddings" backend eval scripts --include=*.py | grep -vE "backend/(embedder|config)\.py|backend/tests/"
+          ! grep -RnE "PARAM2_API_URL|param2_api_url|/v1/embeddings" backend eval scripts --include=*.py | grep -vE "backend/(embedder|config)\.py|backend/tests/|scripts/probe_param2\.py"
+
+      - name: Frontend must only talk to our own /api (no third-party model hosts)
+        run: |
+          ! grep -RniE "api\.openai|generativelanguage|api\.anthropic|huggingface|api\.cohere|translate\.googleapis" frontend/src
+      - name: Every Python file compiles on the oldest supported version
+        run: python -m compileall -q backend eval scripts
 
   eval-demo:
     name: Eval harness (offline math mode)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -66,6 +76,7 @@ jobs:
   api-smoke:
     name: API boots and serves (uvicorn)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -81,22 +92,40 @@ jobs:
           curl -sf -XPOST localhost:8000/api/search -H 'content-type: application/json' -d '{"query":"water pipe burst"}' >/dev/null
           curl -sf localhost:8000/api/embeddings/2d >/dev/null
           curl -sf localhost:8000/api/model-calls >/dev/null
+          curl -sf localhost:8000/api/insights | python -c "import json,sys; d=json.load(sys.stdin); assert len(d['ward_department']['columns'])==6"
+          curl -sf localhost:8000/api/review-queue >/dev/null
+          curl -sf "localhost:8000/api/export/clusters.csv" | head -1 | grep -q '^cluster_id,priority'
+          curl -sf -XPOST localhost:8000/api/complaints/preview -H 'content-type: application/json' -d '{"text":"big potholes near the market"}' | python -c "import json,sys; d=json.load(sys.stdin); assert d['model_call'] and len(d['nearby_clusters'])>0"
+          CID=$(curl -sf localhost:8000/api/clusters | python -c "import json,sys; print(json.load(sys.stdin)[0]['cluster_id'])")
+          curl -sf "localhost:8000/api/clusters/$CID/related" >/dev/null
 
   frontend:
-    name: Frontend build
+    name: Frontend (lint, test, build, bundle budget)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm, cache-dependency-path: frontend/package-lock.json }
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci
+        working-directory: frontend
+      - run: npm run lint
+        working-directory: frontend
+      - run: npm test
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      - name: JS bundle budget (< 300 kB raw)
+        working-directory: frontend
+        run: |
+          SIZE=$(cat dist/assets/*.js | wc -c)
+          echo "bundle bytes: $SIZE"
+          test "$SIZE" -lt 307200
 
   security:
     name: Security (gitleaks, pip-audit, npm audit)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -106,13 +135,14 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install pip-audit && pip-audit -r backend/requirements.txt
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with: { node-version: 22 }
       - run: npm audit --audit-level=high
         working-directory: frontend
 
   codeql:
     name: CodeQL (${{ matrix.language }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions: { contents: read, security-events: write }
     strategy:
       fail-fast: false
@@ -126,6 +156,7 @@ jobs:
   live-api-probe:
     name: Live Param 2 API probe (needs repo secrets)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     env:
       PARAM2_API_KEY: ${{ secrets.PARAM2_API_KEY }}
@@ -136,9 +167,23 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements.txt }
       - run: pip install -r backend/requirements.txt
-      - name: Probe (skipped until secrets are configured)
+      - name: Probe + live feature E2E (skipped until secrets are configured)
         run: |
           if [ -z "$PARAM2_API_KEY" ] || [ -z "$PARAM2_API_URL" ]; then
             echo "::warning::PARAM2_API_KEY / PARAM2_API_URL secrets not set; live probe skipped"; exit 0
           fi
           python scripts/probe_param2.py
+          python scripts/e2e_live.py
+
+  # Single required check for branch protection: green only if every job above is green (or skipped by design).
+  ci-pass:
+    name: CI gate
+    if: always()
+    needs: [lint, backend-tests, compliance, eval-demo, api-smoke, frontend, security, codeql, live-api-probe]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if any needed job failed or was cancelled
+        run: |
+          echo '${{ toJSON(needs) }}'
+          if echo '${{ toJSON(needs) }}' | grep -qE '"result": "(failure|cancelled)"'; then exit 1; fi
