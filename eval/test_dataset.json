@@ -1,0 +1,280 @@
+{
+  "dataset_name": "PolyDesk Multilingual Civic Evaluation Suite (AGENTS.md Aligned)",
+  "languages": ["en", "hi", "ml", "ta", "mr", "code-mixed"],
+  "routing_cases": [
+    {
+      "id": "RT-01",
+      "language": "en",
+      "text": "Drinking water from municipal tap smells foul and looks muddy yellow in Sector 4.",
+      "expected_department": "water_supply"
+    },
+    {
+      "id": "RT-02",
+      "language": "hi",
+      "text": "सेंट्रल पार्क गेट के पास पानी की पाइपलाइन फट गई है और सारा पीने का पानी बह रहा है।",
+      "expected_department": "water_supply"
+    },
+    {
+      "id": "RT-03",
+      "language": "ta",
+      "text": "செக்டர் 4 பகுதியில் குழாயில் இருந்து சேறு கலந்த அசுத்த குடிநீர் வருகிறது.",
+      "expected_department": "water_supply"
+    },
+    {
+      "id": "RT-04",
+      "language": "code-mixed",
+      "text": "Sector 4 mein tap se dirty yellow paani aa raha hai, peene layak nahi hai.",
+      "expected_department": "water_supply"
+    },
+    {
+      "id": "RT-05",
+      "language": "en",
+      "text": "Massive dangerous potholes along Gandhi Market road are causing bike accidents.",
+      "expected_department": "roads_potholes"
+    },
+    {
+      "id": "RT-06",
+      "language": "hi",
+      "text": "गांधी मार्केट चौराहे पर सड़क में बहुत बड़े गड्ढे हैं और रोज़ गाड़ियां गिर रही हैं।",
+      "expected_department": "roads_potholes"
+    },
+    {
+      "id": "RT-07",
+      "language": "mr",
+      "text": "शिवाजी चौकातील रस्त्यावर मोठमोठे खड्डे पडले असून फूटपाथ खचलेला आहे.",
+      "expected_department": "roads_potholes"
+    },
+    {
+      "id": "RT-08",
+      "language": "code-mixed",
+      "text": "Gandhi Market chowk pe road mein bahut bade potholes hain, bike slip ho rahi hai.",
+      "expected_department": "roads_potholes"
+    },
+    {
+      "id": "RT-09",
+      "language": "en",
+      "text": "All streetlights along MG Road have been off for a week leaving the road dark at night.",
+      "expected_department": "streetlights_electricity"
+    },
+    {
+      "id": "RT-10",
+      "language": "hi",
+      "text": "स्टेशन रोड के पास बिजली के ट्रांसफार्मर से चिंगारियां निकल रही हैं और तार लटक रहे हैं।",
+      "expected_department": "streetlights_electricity"
+    },
+    {
+      "id": "RT-11",
+      "language": "ml",
+      "text": "എംജി റോഡിലെ തെരുവുവിളക്കുകൾ ഒരാഴ്ചയായി കത്തുന്നില്ല, രാത്രിയിൽ വൈദ്യുതി മുടക്കമാണ്.",
+      "expected_department": "streetlights_electricity"
+    },
+    {
+      "id": "RT-12",
+      "language": "ta",
+      "text": "ஸ்டேஷன் ரோடு அருகே மின் டிரான்ஸ்பார்மரில் இருந்து தீப்பொறி வருகிறது, மின்சாரம் துண்டிப்பு.",
+      "expected_department": "streetlights_electricity"
+    },
+    {
+      "id": "RT-13",
+      "language": "en",
+      "text": "Overflowing garbage bins at Nehru Nagar have not been cleared for five days causing stench.",
+      "expected_department": "waste_sanitation"
+    },
+    {
+      "id": "RT-14",
+      "language": "hi",
+      "text": "नेहरू नगर में पांच दिनों से कचरा गाड़ी नहीं आई और कूड़े के ढेर से बदबू आ रही है।",
+      "expected_department": "waste_sanitation"
+    },
+    {
+      "id": "RT-15",
+      "language": "ml",
+      "text": "നെഹ്റു നഗറിലെ മാലിന്യത്തൊട്ടികൾ നിറഞ്ഞ് കവിയുന്നു, ചവറ് എടുക്കാത്തതിനാൽ ദുർഗന്ധം പരക്കുന്നു.",
+      "expected_department": "waste_sanitation"
+    },
+    {
+      "id": "RT-16",
+      "language": "mr",
+      "text": "नेहरू नगरमधील कचराकुंड्या साफ केलेल्या नाहीत, परिसरात प्रचंड दुर्गंधी पसरली आहे.",
+      "expected_department": "waste_sanitation"
+    },
+    {
+      "id": "RT-17",
+      "language": "en",
+      "text": "Blocked stormwater drain in Ward 5 is overflowing sewage and flooding the street.",
+      "expected_department": "drainage_flooding"
+    },
+    {
+      "id": "RT-18",
+      "language": "hi",
+      "text": "लेक व्यू अंडरपास में नाले बंद होने से घुटनों तक जलभराव और बाढ़ जैसी स्थिति है।",
+      "expected_department": "drainage_flooding"
+    },
+    {
+      "id": "RT-19",
+      "language": "ml",
+      "text": "വാർഡ് 5 ലെ പ്രധാന ഓടയും അഴുക്കുചാലും അടഞ്ഞ് മലിനജലവും വെള്ളവും റോഡിൽ കെട്ടിക്കിടക്കുന്നു.",
+      "expected_department": "drainage_flooding"
+    },
+    {
+      "id": "RT-20",
+      "language": "ta",
+      "text": "வார்டு 5 தெருவில் கழிவுநீர் சாக்கடை அடைத்து மழைநீர் வெள்ளம் போல் தேங்கியுள்ளது.",
+      "expected_department": "drainage_flooding"
+    },
+    {
+      "id": "RT-21",
+      "language": "en",
+      "text": "Broken swings and collapsed boundary fence in Rose Garden children park pose safety risks.",
+      "expected_department": "public_safety_parks"
+    },
+    {
+      "id": "RT-22",
+      "language": "hi",
+      "text": "रोज़ गार्डन बच्चों के पार्क में झूले और बाउंड्री गेट टूटे पड़े हैं, सुरक्षा का खतरा है।",
+      "expected_department": "public_safety_parks"
+    },
+    {
+      "id": "RT-23",
+      "language": "mr",
+      "text": "रोझ गार्डन बाल उद्यानातील झोके तुटलेले असून कंपाऊंडची भिंत कोसळलेली आहे.",
+      "expected_department": "public_safety_parks"
+    },
+    {
+      "id": "RT-24",
+      "language": "ml",
+      "text": "വാർഡ് 16 ലെ പാർക്കിൽ തെരുവുനായ്ക്കളുടെ ശല്യം കാരണം കുട്ടികൾക്ക് ഇറങ്ങാൻ കഴിയുന്നില്ല.",
+      "expected_department": "public_safety_parks"
+    }
+  ],
+  "dedup_pairs": [
+    {
+      "id": "DD-01",
+      "text_a": "Deep dangerous potholes near Gandhi Market junction are causing two-wheeler accidents.",
+      "lang_a": "en",
+      "text_b": "गांधी मार्केट चौराहे के पास सड़क पर बड़े गड्ढे हैं, रोज़ गाड़ियां गिर रही हैं।",
+      "lang_b": "hi",
+      "is_duplicate": true
+    },
+    {
+      "id": "DD-02",
+      "text_a": "Gandhi Market chowk pe road mein bahut bade potholes hain, bike slip ho rahi hai.",
+      "lang_a": "code-mixed",
+      "text_b": "காந்தி மார்க்கெட் சந்திப்பு அருகே சாலையில் பெரிய குழிகள் உள்ளன, விபத்து நடக்கிறது.",
+      "lang_b": "ta",
+      "is_duplicate": true
+    },
+    {
+      "id": "DD-03",
+      "text_a": "Tap drinking water in Sector 4 homes is muddy, yellow, and foul smelling.",
+      "lang_a": "en",
+      "text_b": "സെക്ടർ 4 വീടുകളിലെ പൈപ്പിൽ നിന്നും ചെളിയും ദുർഗന്ധവുമുള്ള മലിനജലമാണ് വരുന്നത്.",
+      "lang_b": "ml",
+      "is_duplicate": true
+    },
+    {
+      "id": "DD-04",
+      "text_a": "Underground drinking water pipeline burst near Central Park gate wasting clean water.",
+      "lang_a": "en",
+      "text_b": "सेंट्रल पार्क गेट के पास पानी की मुख्य पाइपलाइन फट गई है और पीने का पानी बह रहा है।",
+      "lang_b": "hi",
+      "is_duplicate": true
+    },
+    {
+      "id": "DD-05",
+      "text_a": "Electric transformer near Station Road is sparking loudly with live wires hanging low.",
+      "lang_a": "en",
+      "text_b": "स्टेशन रोडजवळ विजेच्या ट्रान्सफॉर्मरमधून ठिणग्या उडत आहेत आणि तारा लोंबकळत आहेत.",
+      "lang_b": "mr",
+      "is_duplicate": true
+    },
+    {
+      "id": "DD-06",
+      "text_a": "All streetlights along MG Road have been off for a week making night travel unsafe.",
+      "lang_a": "en",
+      "text_b": "എംജി റോഡിലെ തെരുവുവിളക്കുകൾ ഒരാഴ്ചയായി കത്തുന്നില്ല, രാത്രിയാത്ര സുരക്ഷിതമല്ല.",
+      "lang_b": "ml",
+      "is_duplicate": true
+    },
+    {
+      "id": "DD-07",
+      "text_a": "Garbage bins at Nehru Nagar have not been cleared for five days causing stench.",
+      "lang_a": "en",
+      "text_b": "नेहरू नगर में पांच दिनों से कचरा गाड़ी नहीं आई, कूड़े से भारी बदबू फैल रही है।",
+      "lang_b": "hi",
+      "is_duplicate": true
+    },
+    {
+      "id": "DD-08",
+      "text_a": "Broken swings and collapsed boundary fence in Rose Garden children park pose safety risks.",
+      "lang_a": "en",
+      "text_b": "रोझ गार्डन बाल उद्यानातील झोके तुटलेले असून कंपाऊंडची भिंत आणि गेट कोसळल्याने धोका आहे.",
+      "lang_b": "mr",
+      "is_duplicate": true
+    },
+    {
+      "id": "DD-09",
+      "text_a": "Tap drinking water in Sector 4 homes is muddy, yellow, and foul smelling.",
+      "lang_a": "en",
+      "text_b": "Underground drinking water pipeline burst near Central Park gate wasting clean water.",
+      "lang_b": "en",
+      "is_duplicate": false
+    },
+    {
+      "id": "DD-10",
+      "text_a": "गांधी मार्केट चौराहे के पास सड़क पर बड़े गड्ढे हैं।",
+      "lang_a": "hi",
+      "text_b": "എംജി റോഡിലെ തെരുവുവിളക്കുകൾ ഒരാഴ്ചയായി കത്തുന്നില്ല.",
+      "lang_b": "ml",
+      "is_duplicate": false
+    },
+    {
+      "id": "DD-11",
+      "text_a": "Electric transformer near Station Road is sparking loudly with live hanging wires.",
+      "lang_a": "en",
+      "text_b": "All streetlights along MG Road have been off for a week making night travel unsafe.",
+      "lang_b": "en",
+      "is_duplicate": false
+    },
+    {
+      "id": "DD-12",
+      "text_a": "Garbage bins at Nehru Nagar have not been cleared for five days causing stench.",
+      "lang_a": "en",
+      "text_b": "Blocked stormwater drain in Ward 5 is overflowing sewage and flooding the street.",
+      "lang_b": "en",
+      "is_duplicate": false
+    },
+    {
+      "id": "DD-13",
+      "text_a": "Broken swings and collapsed boundary fence in Rose Garden children park.",
+      "lang_a": "en",
+      "text_b": "വാർഡ് 16 ലെ പാർക്കിൽ തെരുവുനായ്ക്കളുടെ ശല്യം കാരണം കുട്ടികൾക്ക് ഇറങ്ങാൻ കഴിയുന്നില്ല.",
+      "lang_b": "ml",
+      "is_duplicate": false
+    },
+    {
+      "id": "DD-14",
+      "text_a": "Heavy knee-deep waterlogging at Lake View underpass due to choked stormwater drainage.",
+      "lang_a": "en",
+      "text_b": "Blocked stormwater drain in Ward 5 is overflowing sewage onto lanes.",
+      "lang_b": "en",
+      "is_duplicate": false
+    },
+    {
+      "id": "DD-15",
+      "text_a": "वार्ड 14 के सार्वजनिक शौचालय में सफाई नहीं होने से भारी बदबू है।",
+      "lang_a": "hi",
+      "text_b": "अண்ணா நகர் மெயின் ரோட்டில் ஆறு மணி நேரமாக மின்சாரம் துண்டிக்கப்பட்டுள்ளது.",
+      "lang_b": "ta",
+      "is_duplicate": false
+    },
+    {
+      "id": "DD-16",
+      "text_a": "Zero drinking water supply in Green Park upper floor flats for three days.",
+      "lang_a": "en",
+      "text_b": "Shivaji Park ke paas benches toote hain aur security guard nahi hai evening mein.",
+      "lang_b": "code-mixed",
+      "is_duplicate": false
+    }
+  ]
+}

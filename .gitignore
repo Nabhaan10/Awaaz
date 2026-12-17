@@ -1,0 +1,15 @@
+# Secrets & local environment
+.env
+backend/.env
+
+# Persisted runtime data
+backend/data/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Frontend dependencies & build
+frontend/node_modules/
+frontend/dist/

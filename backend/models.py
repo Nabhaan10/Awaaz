@@ -1,0 +1,235 @@
+"""Pydantic v2 schemas for PolyDesk REST API and internal state."""
+
+from __future__ import annotations
+
+from typing import Literal
+from pydantic import BaseModel, Field
+
+LanguageCode = Literal["en", "hi", "ml", "ta", "mr", "code-mixed", "auto"]
+PriorityLevel = Literal["Critical", "High", "Medium", "Low"]
+ClusterStatus = Literal["open", "in_progress", "resolved"]
+MatchScope = Literal["global", "ward"]
+
+
+class DepartmentInfo(BaseModel):
+    """Municipal department metadata and routing prototype sentences."""
+
+    id: str
+    name: str
+    short_name: str
+    description: str
+    color: str
+    prototypes: list[str]
+
+
+class DepartmentScore(BaseModel):
+    """Cosine similarity score between a complaint and a department centroid."""
+
+    department_id: str
+    department_name: str
+    score: float
+
+
+class ComplaintCreate(BaseModel):
+    """Incoming citizen grievance submission payload."""
+
+    text: str = Field(..., min_length=4, max_length=2000)
+    language: LanguageCode = "auto"
+    citizen_name: str = Field(default="Anonymous Citizen", max_length=120)
+    ward: str = Field(default="Ward 1", max_length=60)
+    channel: str = Field(default="web", max_length=40)
+    match_scope: MatchScope = "global"
+    dedup_threshold: float | None = Field(default=None, ge=0.40, le=0.98)
+
+
+class ComplaintRecord(BaseModel):
+    """Stored complaint with semantic routing and deduplication metadata."""
+
+    id: str
+    text: str
+    language: str
+    detected_language: str
+    citizen_name: str
+    ward: str
+    channel: str
+    created_at: str
+    department_id: str
+    department_name: str
+    routing_confidence: float
+    needs_review: bool = False
+    department_scores: list[DepartmentScore] = Field(default_factory=list)
+    runner_up_departments: list[DepartmentScore] = Field(default_factory=list)
+    cluster_id: str
+    is_duplicate: bool = False
+    duplicate_similarity: float = 1.0
+    status: ClusterStatus = "open"
+
+
+class ClusterSummary(BaseModel):
+    """Deduplicated civic issue cluster aggregating cross-lingual complaints."""
+
+    cluster_id: str
+    canonical_title: str
+    department_id: str
+    department_name: str
+    priority: PriorityLevel
+    citizens_affected: int
+    languages_present: list[str]
+    wards_affected: list[str]
+    avg_similarity: float
+    complaint_ids: list[str]
+    complaints: list[ComplaintRecord] = Field(default_factory=list)
+    created_at: str
+    updated_at: str
+    status: ClusterStatus = "open"
+
+
+class ClusterStatusUpdate(BaseModel):
+    """Officer workflow status transition for an issue cluster."""
+
+    status: ClusterStatus
+
+
+class ReclusterRequest(BaseModel):
+    """Dynamic re-clustering request driven by UI DEDUP_THRESHOLD slider."""
+
+    threshold: float = Field(..., ge=0.40, le=0.98)
+    match_scope: MatchScope = "global"
+
+
+class ReclusterResponse(BaseModel):
+    """Result after recalculating clusters from cached embeddings."""
+
+    threshold: float
+    match_scope: MatchScope
+    total_complaints: int
+    total_clusters: int
+    dedup_reduction_pct: float
+    clusters: list[ClusterSummary]
+
+
+class SubmitComplaintResponse(BaseModel):
+    """Response returned immediately after submitting a complaint."""
+
+    complaint: ComplaintRecord
+    cluster: ClusterSummary
+    merged_with_existing: bool
+    dedup_threshold_used: float
+    match_scope_used: MatchScope
+    model_call: "ModelCallLogEntry | None" = None
+
+
+class SearchRequest(BaseModel):
+    """Cross-lingual semantic search request for municipal officers."""
+
+    query: str = Field(..., min_length=2, max_length=500)
+    top_k: int = Field(default=10, ge=1, le=50)
+    department_id: str | None = None
+    language: str | None = None
+    min_score: float | None = None
+
+
+class SearchResultItem(BaseModel):
+    """Ranked complaint hit returned by cross-lingual semantic search."""
+
+    complaint: ComplaintRecord
+    similarity: float
+    cluster_citizens_affected: int
+    cluster_priority: PriorityLevel
+
+
+class SearchResponse(BaseModel):
+    """Full cross-lingual semantic search response."""
+
+    query: str
+    detected_query_language: str
+    total_matches: int
+    results: list[SearchResultItem]
+    model_call: "ModelCallLogEntry | None" = None
+
+
+class EmbeddingPoint2D(BaseModel):
+    """Single 2D PCA-projected complaint vector for the Embedding Map."""
+
+    id: str
+    text: str
+    language: str
+    department_id: str
+    department_name: str
+    cluster_id: str
+    ward: str
+    citizens_affected: int
+    x: float
+    y: float
+
+
+class DepartmentCentroid2D(BaseModel):
+    """2D PCA projection of a department routing centroid."""
+
+    department_id: str
+    department_name: str
+    short_name: str
+    color: str
+    x: float
+    y: float
+
+
+class EmbeddingMapResponse(BaseModel):
+    """2D scatter data combining complaints and department centroids."""
+
+    points: list[EmbeddingPoint2D]
+    department_centroids_2d: list[DepartmentCentroid2D]
+    explained_variance_ratio: list[float]
+    total_points: int
+
+
+class ModelCallLogEntry(BaseModel):
+    """Audit record for a single Param 2 Embedding invocation."""
+
+    call_id: int
+    timestamp: str
+    purpose: str
+    model: str
+    mode: Literal["param2_api", "demo_local"]
+    endpoint: str
+    batch_size: int
+    input_chars: int
+    dimensions: int
+    latency_ms: float
+    tokens_used: int
+    token_source: Literal["api", "estimated"]
+    status: Literal["success", "error"]
+    error: str | None = None
+    text_previews: list[str] = Field(default_factory=list)
+
+
+class ModelCallStatsResponse(BaseModel):
+    """Live transparency report of all Param 2 API calls made."""
+
+    total_calls: int
+    successful_calls: int
+    failed_calls: int
+    total_texts_embedded: int
+    total_tokens_used: int
+    total_latency_ms: float
+    avg_latency_ms: float
+    active_mode: Literal["param2_api", "demo_local"]
+    model_name: str
+    endpoint: str
+    last_api_error: str | None = None
+    calls: list[ModelCallLogEntry]
+
+
+class DashboardStatsResponse(BaseModel):
+    """Top-level command center metrics."""
+
+    total_complaints: int
+    total_clusters: int
+    dedup_reduction_pct: float
+    dedup_threshold: float
+    languages_active: list[str]
+    departments_breakdown: dict[str, int]
+    priority_breakdown: dict[str, int]
+    model_calls_count: int
+    active_mode: Literal["param2_api", "demo_local"]
+    last_api_error: str | None = None
