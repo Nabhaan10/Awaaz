@@ -22,7 +22,7 @@ function Heatmap({ title, matrix, rowLabel }) {
                   key={matrix.columns[c]}
                   title={`${row}, ${matrix.columns[c]}: ${v}`}
                   className="text-center rounded-md h-8 min-w-[2.5rem] font-semibold"
-                  style={{ background: v ? `rgba(4,120,87,${0.12 + 0.78 * (v / max)})` : "#f8fafc", color: v / max > 0.55 ? "#fff" : "#334155" }}
+                  style={{ background: v ? `rgba(15,118,110,${0.12 + 0.78 * (v / max)})` : "#f8fafc", color: v / max > 0.55 ? "#fff" : "#334155" }}
                 >
                   {v || ""}
                 </td>

@@ -23,7 +23,7 @@ function AuthArea() {
       <div className="flex items-center gap-2">
         <a href="#/history" className="flex items-center gap-2 rounded-full pl-1 pr-3 py-1 hover:bg-slate-100 transition" aria-label={user.name}>
           <span className="w-9 h-9 rounded-full bg-brand-600 text-white text-sm font-bold inline-flex items-center justify-center" aria-hidden="true">{initials(user.name)}</span>
-          <span className="hidden xl:block text-sm font-semibold max-w-[8rem] truncate">{user.name}</span>
+          <span className="hidden 2xl:block text-sm font-semibold max-w-[8rem] truncate">{user.name}</span>
         </a>
         <button
           type="button"
