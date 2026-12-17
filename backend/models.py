@@ -399,6 +399,16 @@ class PublicIssue(BaseModel):
     updated_at: str
 
 
+class PublicStatsResponse(BaseModel):
+    total_complaints: int
+    total_clusters: int
+    duplicates_avoided: int
+
+
+class DemoOfficerResponse(BaseModel):
+    officer_key: str
+
+
 class PublicSubmitResponse(BaseModel):
     complaint_id: str
     department_id: str
@@ -409,6 +419,7 @@ class PublicSubmitResponse(BaseModel):
     issue_id: str
     issue_title: str
     status: ClusterStatus
+    routing_confidence: float = 0.0
 
 
 class PublicPreviewResponse(BaseModel):

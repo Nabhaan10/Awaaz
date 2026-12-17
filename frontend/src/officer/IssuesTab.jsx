@@ -132,26 +132,41 @@ export default function IssuesTab({ clusters, departments, onDataChanged }) {
             </div>
             {isOpen && (
               <div className="border-t border-slate-200 px-4 py-3 space-y-3">
-                {c.complaints.map((item) => (
-                  <div key={item.id} className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 text-sm">
-                    <div>
-                      <p className="text-slate-900">{item.text}</p>
-                      <p className="text-xs text-slate-500">{item.citizen_name} · {item.ward} · <span className="font-mono">{item.id}</span></p>
+                {c.complaints.map((item) => {
+                  const langMeta = LANGUAGE_META[item.detected_language] || {
+                    label: (item.detected_language || "en").toUpperCase(),
+                    badgeClass: "bg-slate-100 text-slate-700 border-slate-300",
+                  };
+                  const matchPct = Math.round((item.duplicate_similarity ?? 1) * 100);
+                  return (
+                    <div key={item.id} className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 text-sm py-1.5 border-b last:border-b-0 border-slate-100">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${langMeta.badgeClass}`}>
+                            {langMeta.label}
+                          </span>
+                          <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-brand-50 text-brand-900 border border-brand-200">
+                            {matchPct}% match
+                          </span>
+                        </div>
+                        <p className="text-slate-900">{item.text}</p>
+                        <p className="text-xs text-slate-500">{item.citizen_name} · {item.ward} · <span className="font-mono">{item.id}</span></p>
+                      </div>
+                      <label className="text-xs text-slate-600 shrink-0">
+                        Department
+                        <select
+                          value={item.department_id}
+                          disabled={busy === item.id}
+                          onChange={(e) => changeDepartment(item.id, e.target.value)}
+                          aria-label={`Department for ${item.id}`}
+                          className="ml-2 text-xs rounded border border-slate-300 bg-surface px-2 py-1"
+                        >
+                          {departments.map((d) => <option key={d.id} value={d.id}>{d.short_name}</option>)}
+                        </select>
+                      </label>
                     </div>
-                    <label className="text-xs text-slate-600 shrink-0">
-                      Department
-                      <select
-                        value={item.department_id}
-                        disabled={busy === item.id}
-                        onChange={(e) => changeDepartment(item.id, e.target.value)}
-                        aria-label={`Department for ${item.id}`}
-                        className="ml-2 text-xs rounded border border-slate-300 bg-surface px-2 py-1"
-                      >
-                        {departments.map((d) => <option key={d.id} value={d.id}>{d.short_name}</option>)}
-                      </select>
-                    </label>
-                  </div>
-                ))}
+                  );
+                })}
                 {!rel ? (
                   <button type="button" onClick={() => showSimilar(c.cluster_id)} className="text-sm font-medium text-brand-900 hover:underline">
                     Show similar issues

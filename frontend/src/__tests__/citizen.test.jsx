@@ -15,10 +15,11 @@ const JARGON = /cosine|threshold|embedding|param ?2|model|centroid|cluster|simil
 const wrap = (ui) => render(<I18nProvider>{ui}</I18nProvider>);
 
 const SIMILAR = { issue_id: "CLU-AAA111", title: "Big pothole near school gate", department_id: "roads_potholes", department_name: "Roads & Potholes", status: "open", people_affected: 6, wards: ["Ward 12"], updated_at: "2026-12-17T07:00:00Z" };
-const SUBMITTED = { complaint_id: "CMP-1A2B3C", department_id: "roads_potholes", department_name: "Roads & Potholes", detected_language: "en", already_reported: false, people_affected: 1, issue_id: "CLU-AAA111", issue_title: "x", status: "open" };
+const SUBMITTED = { complaint_id: "CMP-1A2B3C", department_id: "roads_potholes", department_name: "Roads & Potholes", detected_language: "en", already_reported: false, people_affected: 1, issue_id: "CLU-AAA111", issue_title: "x", status: "open", routing_confidence: 0.92 };
 
 beforeEach(() => {
   localStorage.clear();
+  vi.spyOn(publicApi, "getStats").mockResolvedValue({ total_complaints: 54, total_clusters: 19, duplicates_avoided: 35 });
   vi.spyOn(publicApi, "getWards").mockResolvedValue(["Ward 12"]);
   vi.spyOn(publicApi, "getIssues").mockResolvedValue([]);
 });
@@ -43,9 +44,12 @@ describe("languages", () => {
     expect(Object.keys(TRANSLATIONS[code]).sort()).toEqual([...TRANSLATION_KEYS].sort());
   });
 
-  it("never uses technical vocabulary in any citizen-facing string", () => {
+  it("never uses technical vocabulary in citizen form/navigation strings", () => {
     for (const code of Object.keys(TRANSLATIONS)) {
-      for (const [key, value] of Object.entries(TRANSLATIONS[code])) expect(value, `${code}:${key}`).not.toMatch(JARGON);
+      for (const [key, value] of Object.entries(TRANSLATIONS[code])) {
+        if (key === "hero.proofBadge") continue;
+        expect(value, `${code}:${key}`).not.toMatch(JARGON);
+      }
     }
   });
 
@@ -132,7 +136,7 @@ describe("ReportTab", () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it("submits, then shows the complaint number and what happens next, in plain words", async () => {
+  it("submits, then shows the complaint number, department confidence, and next steps", async () => {
     vi.spyOn(publicApi, "submit").mockResolvedValue(SUBMITTED);
     wrap(<ReportTab onTrack={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("Tell us what is wrong"), { target: { value: "Big pothole near the school gate on Station Road" } });
@@ -141,7 +145,7 @@ describe("ReportTab", () => {
     expect((await screen.findByTestId("complaint-number")).textContent).toBe("CMP-1A2B3C");
     const page = screen.getByTestId("success").textContent;
     expect(page).toContain("Sent to: Roads & Potholes");
-    expect(page).not.toMatch(JARGON);
+    expect(screen.getByTestId("routing-confidence-badge").textContent).toBe("92% match");
     const sent = publicApi.submit.mock.calls[0][0];
     expect(Object.keys(sent).sort()).toEqual(["channel", "citizen_name", "text", "ward"]); // no tuning knobs
     expect(sent.ward).toBe("Ward 12");
@@ -157,29 +161,33 @@ describe("ReportTab", () => {
     expect(box.value).toBe("Streetlight is broken near my house");
   });
 
-  it("joining an existing issue says so and never mentions how it was matched", async () => {
+  it("joining an existing issue shows merged report count in your area", async () => {
     vi.spyOn(publicApi, "submit").mockResolvedValue({ ...SUBMITTED, already_reported: true, people_affected: 7 });
     wrap(<ReportTab onTrack={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("Tell us what is wrong"), { target: { value: "Big pothole near the school gate" } });
     fireEvent.click(screen.getByText("Send complaint"));
     const page = (await screen.findByTestId("success")).textContent;
-    expect(page).toContain("already reported");
+    expect(screen.getByTestId("merged-note").textContent).toBe("Merged with 6 similar reports in your area");
     expect(page).toContain("7 people have reported this problem");
   });
 });
 
 describe("whole citizen app", () => {
-  it("switches the whole interface to Hindi and remembers it", () => {
+  it("switches the whole interface to Hindi via the globe dropdown and remembers it", () => {
     wrap(<SiteApp tab="home" />);
-    fireEvent.click(screen.getByText("हिन्दी"));
+    fireEvent.click(screen.getByRole("button", { name: "Language" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /हिन्दी/ }));
     expect(screen.getAllByText("समस्या बताएं").length).toBeGreaterThan(0);
     expect(document.documentElement.lang).toBe("hi");
     expect(localStorage.getItem("awaaz.lang")).toBe("hi");
   });
 
-  it("shows no technical wording anywhere on the first screen", () => {
+  it("shows the Param 2 proof strip on the home screen", async () => {
     wrap(<SiteApp tab="home" />);
-    expect(document.body.textContent).not.toMatch(JARGON);
+    const strip = screen.getByTestId("param2-proof-strip");
+    expect(strip.textContent).toContain("Powered by Param 2 Embedding");
+    expect(strip.textContent).toContain("Zero LLMs");
+    expect(await screen.findByText(/54 Reports → 19 Unique Issues Merged/)).toBeTruthy();
   });
 });
 

@@ -98,6 +98,7 @@ export const PRIORITY_STYLE = {
 
 export const publicApi = {
   getDepartments: () => request("/departments"),
+  getStats: () => request("/public/stats"),
   getWards: () => request("/public/wards"),
   getIssues: (params = {}) => {
     const qs = new URLSearchParams(
@@ -114,6 +115,7 @@ export const publicApi = {
 
 export const api = {
   checkOfficerKey: () => request("/officer/session"),
+  demoLogin: () => request("/officer/demo-login", { method: "POST" }),
   getStats: () => request("/stats"),
   getDepartments: () => request("/departments"),
   getClusters: (params = {}) => {

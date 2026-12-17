@@ -95,6 +95,10 @@ class Settings:
     # Product / security settings
     officer_api_key: str = os.getenv("OFFICER_API_KEY", "").strip()
     seed_demo_data: bool = _parse_bool(os.getenv("SEED_DEMO_DATA"), default=False)
+    demo_officer_login: bool = _parse_bool(
+        os.getenv("DEMO_OFFICER_LOGIN"),
+        default=_parse_bool(os.getenv("SEED_DEMO_DATA"), default=False),
+    )
     allowed_origins: tuple[str, ...] = tuple(
         o.strip()
         for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")

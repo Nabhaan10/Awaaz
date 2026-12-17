@@ -9,13 +9,14 @@ import ImportTab from "../officer/ImportTab";
 import IssuesTab from "../officer/IssuesTab";
 import { OfficerLogin } from "../officer/OfficerApp";
 import SearchTab from "../officer/SearchTab";
+import { ThemeProvider } from "../theme/theme";
 
 const JARGON = /cosine|threshold|embedding|param ?2|model call|centroid|cluster|similarity|score|vector|bharatgen|latency|token|cohesion/i;
 const DEPTS = [{ id: "d1", short_name: "Water" }, { id: "d2", short_name: "Roads" }];
 const CLUSTER = {
   cluster_id: "CLU-1", canonical_title: "Pothole near market", department_id: "d2", department_name: "Roads", priority: "Critical",
   citizens_affected: 9, languages_present: ["en", "hi"], wards_affected: ["Ward 12"], avg_similarity: 0.91, status: "open",
-  complaints: [{ id: "CMP-1", text: "Pothole near market", citizen_name: "Asha", ward: "Ward 12", department_id: "d2", detected_language: "en" }],
+  complaints: [{ id: "CMP-1", text: "Pothole near market", citizen_name: "Asha", ward: "Ward 12", department_id: "d2", detected_language: "en", duplicate_similarity: 0.89 }],
 };
 
 beforeEach(() => { sessionStorage.clear(); localStorage.clear(); });
@@ -49,16 +50,28 @@ describe("officer sign-in", () => {
     fireEvent.click(screen.getByText("Sign in"));
     expect((await screen.findByRole("alert")).textContent).toContain("has not been set up");
   });
+
+  it("fills demo officer credentials and logs in cleanly", async () => {
+    vi.spyOn(api, "demoLogin").mockResolvedValue({ officer_key: "demo-k" });
+    vi.spyOn(api, "checkOfficerKey").mockResolvedValue({ ok: true });
+    const done = vi.fn();
+    render(<OfficerLogin onLoggedIn={done} />);
+    fireEvent.click(screen.getByRole("button", { name: /Fill Demo Officer Credentials/i }));
+    await waitFor(() => expect(done).toHaveBeenCalled());
+    expect(officerSession.get()).toBe("demo-k");
+  });
 });
 
 describe("officer screens use plain language", () => {
-  it("issues list: no technical wording, urgent label, people counts", () => {
+  it("issues list: urgent label, people counts, and expanded language + similarity badges", () => {
     render(<IssuesTab clusters={[CLUSTER]} departments={DEPTS} onDataChanged={vi.fn()} />);
     const text = document.body.textContent;
     expect(text).toContain("Urgent");
     expect(text).toContain("9 people");
     expect(text).not.toMatch(JARGON);
-    expect(text).not.toContain("91");
+    fireEvent.click(screen.getByText(/1 reports/));
+    expect(document.body.textContent).toContain("89% match");
+    expect(document.body.textContent).toContain("EN");
   });
 
   it("changing status and department go through the API then refresh", async () => {
@@ -95,15 +108,24 @@ describe("officer screens use plain language", () => {
     expect(hit.textContent).not.toMatch(JARGON);
   });
 
-  it("areas view hides jargon", () => {
+  it("areas view hides jargon and handles dark-mode zero cells + overflow scrolling", () => {
+    localStorage.setItem("awaaz.theme", "dark");
     const insights = {
-      duplicates_avoided: 12, ward_department: { rows: ["Ward 1"], columns: ["Water"], values: [[3]] }, language_department: { rows: ["HI"], columns: ["Water"], values: [[3]] },
+      duplicates_avoided: 12,
+      ward_department: { rows: ["Ward 1"], columns: ["Water", "Safety & Parks"], values: [[3, 0]] },
+      language_department: { rows: ["HI"], columns: ["Water", "Safety & Parks"], values: [[3, 0]] },
       hotspots: [{ ward: "Ward 1", complaints: 3, top_department: "Water", top_department_share: 1 }],
       cohesion_alerts: [{ cluster_id: "CLU-7", weakest_text: "Odd one out", weakest_similarity: 0.5 }],
     };
-    render(<AreasTab insights={insights} />);
+    const { container } = render(<ThemeProvider><AreasTab insights={insights} /></ThemeProvider>);
     expect(document.body.textContent).toContain("12 repeat reports were combined");
     expect(document.body.textContent).not.toMatch(JARGON);
+    const zeroCells = container.querySelectorAll("td");
+    const zeroCell = Array.from(zeroCells).find((td) => td.textContent === "0");
+    expect(zeroCell).toBeTruthy();
+    expect(zeroCell.style.background).toContain("rgba(255, 255, 255, 0.04)");
+    expect(container.querySelector(".overflow-x-auto")).toBeTruthy();
+    localStorage.clear();
   });
 
   it("import reports results simply", async () => {

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, Languages, SearchCheck, Users } from "lucide-react";
+import { ArrowRight, CheckCircle2, Cpu, Layers, Languages, SearchCheck, Users } from "lucide-react";
 import { publicApi } from "../api";
 import { DepartmentName } from "../citizen/shared";
 import { useI18n } from "../i18n";
@@ -47,6 +47,12 @@ function NearbyTeaser() {
 
 export default function Landing() {
   const { t } = useI18n();
+  const [liveStats, setLiveStats] = useState(null);
+
+  useEffect(() => {
+    publicApi.getStats().then(setLiveStats).catch(() => setLiveStats(null));
+  }, []);
+
   const stats = [
     { value: "5", label: t("stats.languages") },
     { value: "6", label: t("stats.departments") },
@@ -67,7 +73,34 @@ export default function Landing() {
               {t("hero.ctaTrack")}
             </a>
           </div>
-          <dl className="mt-14 grid grid-cols-3 gap-6 sm:gap-14 w-full max-w-2xl border-t border-slate-200 pt-8">
+
+          {/* Param 2 Proof Strip */}
+          <div
+            data-testid="param2-proof-strip"
+            className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-4 rounded-2xl border border-slate-200/90 bg-surface/75 backdrop-blur-md px-5 py-2.5 shadow-sm text-center"
+          >
+            <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-800">
+              <Cpu className="w-4 h-4 text-brand-600 shrink-0" aria-hidden="true" />
+              {t("hero.proofBadge")}
+            </span>
+            {liveStats && liveStats.total_complaints > 0 && (
+              <>
+                <span className="hidden sm:inline text-slate-300" aria-hidden="true">|</span>
+                <a
+                  href="#/officer"
+                  className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-brand-900 hover:underline"
+                >
+                  <Layers className="w-3.5 h-3.5 text-brand-600 shrink-0" aria-hidden="true" />
+                  {t("hero.liveStats", {
+                    reports: liveStats.total_complaints,
+                    issues: liveStats.total_clusters,
+                  })}
+                </a>
+              </>
+            )}
+          </div>
+
+          <dl className="mt-12 grid grid-cols-3 gap-6 sm:gap-14 w-full max-w-2xl border-t border-slate-200 pt-8">
             {stats.map((s) => (
               <div key={s.label} className="text-center">
                 <dt className="sr-only">{s.label}</dt>

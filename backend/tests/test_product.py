@@ -69,14 +69,51 @@ def test_health_and_departments_leak_nothing_internal(citizen):
 
 
 def test_citizen_submit_response_is_plain_and_private(citizen):
-    r = citizen.post("/api/complaints", json={"text": PUBLIC_TEXT, "citizen_name": "Secret Name", "ward": "Ward 12"})
+    r = citizen.post("/api/complaints", json={"text": PUBLIC_TEXT, "citizen_name": "Secret Name", "ward": "ward12"})
     assert r.status_code == 200
     body = r.json()
     assert set(body) == {"complaint_id", "department_id", "department_name", "detected_language", "already_reported",
-                         "people_affected", "issue_id", "issue_title", "status"}
+                         "people_affected", "issue_id", "issue_title", "status", "routing_confidence"}
     blob = r.text
     assert "98765" not in blob and "me@example.com" not in blob and "Secret Name" not in blob
     assert "score" not in blob and "model" not in blob.lower() and "threshold" not in blob
+    assert "Ward 12" in citizen.get("/api/public/wards").json()
+
+
+def test_public_stats_and_demo_officer_login(citizen, officer):
+    stats = citizen.get("/api/public/stats")
+    assert stats.status_code == 200
+    assert set(stats.json()) == {"total_complaints", "total_clusters", "duplicates_avoided"}
+
+    demo = citizen.post("/api/officer/demo-login")
+    assert demo.status_code == 200
+    assert demo.json() == {"officer_key": "test-officer-key"}
+
+    object.__setattr__(main_mod.settings, "demo_officer_login", False)
+    try:
+        assert citizen.post("/api/officer/demo-login").status_code == 403
+    finally:
+        object.__setattr__(main_mod.settings, "demo_officer_login", True)
+
+
+def test_ward_normalization_and_malayalam_pothole_routing(citizen, officer):
+    from engine import normalize_ward
+
+    assert normalize_ward("ward12") == "Ward 12"
+    assert normalize_ward("WARD-12") == "Ward 12"
+    assert normalize_ward("  ward   12 ") == "Ward 12"
+
+    r = citizen.post(
+        "/api/complaints",
+        json={"text": "വാർഡ് 12-ൽ എന്റെ വീടിനു മുന്നിൽ ഒരുപാട് കുഴികളുണ്ട്.", "ward": "ward12"},
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["department_id"] == "roads_potholes"
+    assert 0.0 <= body["routing_confidence"] <= 1.0
+    stored = officer.get("/api/complaints").json()
+    rec = next(c for c in stored if c["id"] == body["complaint_id"])
+    assert rec["ward"] == "Ward 12"
 
 
 def test_citizens_cannot_tune_matching_strictness(citizen):

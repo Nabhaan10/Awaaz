@@ -45,11 +45,28 @@ function Success({ result, onAnother, onTrack }) {
       </div>
 
       <div className="rounded-2xl bg-surface border-2 border-slate-200 p-5 space-y-4">
-        <p className="text-lg font-semibold text-slate-900">
-          {t("success.sentTo", { dept: "" })}
-          <DepartmentName id={result.department_id} fallback={result.department_name} />
-        </p>
-        {result.already_reported && <p className="text-base text-slate-800">{t("success.alreadyReported")}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-lg font-semibold text-slate-900">
+            {t("success.sentTo", { dept: "" })}
+            <DepartmentName id={result.department_id} fallback={result.department_name} />
+          </p>
+          {typeof result.routing_confidence === "number" && result.routing_confidence > 0 && (
+            <span
+              data-testid="routing-confidence-badge"
+              className="text-xs font-mono font-semibold px-2.5 py-1 rounded-full bg-brand-50 text-brand-900 border border-brand-200"
+            >
+              {t("success.confidenceBadge", { pct: Math.round(result.routing_confidence * 100) })}
+            </span>
+          )}
+        </div>
+        {result.already_reported && (
+          <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 space-y-1">
+            <p className="text-sm font-semibold text-amber-900" data-testid="merged-note">
+              {t("success.mergedNote", { n: Math.max(1, (result.people_affected || 2) - 1) })}
+            </p>
+            <p className="text-sm text-slate-700">{t("success.alreadyReported")}</p>
+          </div>
+        )}
         {result.people_affected > 1 && (
           <p className="inline-flex items-center gap-2 text-base font-semibold text-slate-800">
             <Users className="w-5 h-5" aria-hidden="true" /> {t("success.people", { n: result.people_affected })}

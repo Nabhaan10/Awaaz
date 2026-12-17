@@ -48,6 +48,35 @@ _CODE_MIXED_TOKENS = {
 }
 
 
+_WARD_PATTERN = re.compile(r"^(?:ward|w)\s*[-_#.:]*\s*(\d+)(?:\s+(.*))?$", re.IGNORECASE)
+_ZONE_SECTOR_PATTERN = re.compile(r"^(zone|sector)\s*[-_#.:]*\s*(\d+)(?:\s+(.*))?$", re.IGNORECASE)
+
+
+def normalize_ward(raw: str | None) -> str:
+    """Normalize ward/area strings consistently (e.g. 'ward12', 'WARD-12' -> 'Ward 12')."""
+    cleaned = " ".join((raw or "").split()).strip()
+    if not cleaned:
+        return "Ward 1"
+
+    if cleaned.isdigit():
+        return f"Ward {int(cleaned)}"
+
+    ward_match = _WARD_PATTERN.match(cleaned)
+    if ward_match:
+        num = int(ward_match.group(1))
+        suffix = (ward_match.group(2) or "").strip()
+        return f"Ward {num}" + (f" {suffix.title()}" if suffix else "")
+
+    zs_match = _ZONE_SECTOR_PATTERN.match(cleaned)
+    if zs_match:
+        kind = zs_match.group(1).title()
+        num = int(zs_match.group(2))
+        suffix = (zs_match.group(3) or "").strip()
+        return f"{kind} {num}" + (f" {suffix.title()}" if suffix else "")
+
+    return cleaned
+
+
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 

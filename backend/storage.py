@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -37,12 +39,22 @@ class LocalStorage:
             with path.open("r", encoding="utf-8") as f:
                 return json.load(f)
 
+    def _replace_with_retry(self, tmp_path: Path, target_path: Path) -> None:
+        for attempt in range(4):
+            try:
+                tmp_path.replace(target_path)
+                return
+            except PermissionError:
+                if attempt == 3:
+                    raise
+                time.sleep(0.015 * (attempt + 1))
+
     def _write_json(self, path: Path, payload: Any) -> None:
         with self._lock:
-            tmp_path = path.with_suffix(".json.tmp")
+            tmp_path = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
             with tmp_path.open("w", encoding="utf-8") as f:
                 json.dump(payload, f, ensure_ascii=False, indent=2)
-            tmp_path.replace(path)
+            self._replace_with_retry(tmp_path, path)
 
     def _read_npy(self, path: Path) -> np.ndarray | None:
         with self._lock:
@@ -52,9 +64,10 @@ class LocalStorage:
 
     def _write_npy(self, path: Path, array: np.ndarray) -> None:
         with self._lock:
-            tmp_path = path.with_suffix(".tmp.npy")
-            np.save(tmp_path, np.asarray(array, dtype=np.float32), allow_pickle=False)
-            tmp_path.replace(path)
+            tmp_path = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp.npy")
+            with tmp_path.open("wb") as f:
+                np.save(f, np.asarray(array, dtype=np.float32), allow_pickle=False)
+            self._replace_with_retry(tmp_path, path)
 
     def is_initialized(self) -> bool:
         """Return True when seeded complaints and embeddings exist on disk."""

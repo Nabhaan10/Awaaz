@@ -24,6 +24,7 @@ const HISTORY = { summary: { total: 3, open: 1, in_progress: 1, resolved: 1 }, m
 beforeEach(() => {
   localStorage.clear();
   window.location.hash = "";
+  vi.spyOn(publicApi, "getStats").mockResolvedValue({ total_complaints: 54, total_clusters: 19, duplicates_avoided: 35 });
   vi.spyOn(publicApi, "getWards").mockResolvedValue([]);
   vi.spyOn(publicApi, "getIssues").mockResolvedValue([]);
 });
@@ -33,12 +34,14 @@ afterEach(() => {
 });
 
 describe("landing page", () => {
-  it("has the animated background, the rotating headline and both calls to action", () => {
+  it("has the animated background, rotating headline, CTAs, and Param 2 proof strip", async () => {
     wrap(<Landing />);
     expect(screen.getByTestId("animated-bg").getAttribute("aria-hidden")).toBe("true");
     expect(screen.getByTestId("rotating-headline")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Report a problem/ }).getAttribute("href")).toBe("#/report");
     expect(screen.getByRole("link", { name: "Track my complaint" }).getAttribute("href")).toBe("#/track");
+    expect(screen.getByTestId("param2-proof-strip").textContent).toContain("Param 2 Embedding");
+    expect(await screen.findByText(/54 Reports → 19 Unique Issues Merged/)).toBeTruthy();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
@@ -50,11 +53,13 @@ describe("landing page", () => {
 });
 
 describe("navbar", () => {
-  it("offers log in and sign up to visitors, and marks the current page", () => {
+  it("offers log in, sign up, compact globe language dropdown, and Officer Desk link", () => {
     wrap(<SiteApp tab="nearby" />);
     expect(screen.getByRole("link", { name: "Log in" }).getAttribute("href")).toBe("#/login");
     expect(screen.getByRole("link", { name: "Sign up" }).getAttribute("href")).toBe("#/signup");
-    expect(screen.getByRole("link", { name: /Near you/ }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getAllByRole("link", { name: /Officer Desk/ })[0].getAttribute("href")).toBe("#/officer");
+    expect(screen.getByLabelText("Language").textContent).toContain("English");
+    expect(screen.getAllByRole("link", { name: /Near you/ })[0].getAttribute("aria-current")).toBe("page");
   });
 
   it("shows the signed-in citizen and a log out button instead", async () => {

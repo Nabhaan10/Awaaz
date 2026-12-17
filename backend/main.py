@@ -22,6 +22,7 @@ from engine import (
     build_department_centroids,
     compute_pca_2d,
     detect_language,
+    normalize_ward,
     rank_nearby_clusters,
     recluster_all_complaints,
     route_embedding,
@@ -46,6 +47,7 @@ from models import (
     ComplaintRecord,
     CorrectionResponse,
     DashboardStatsResponse,
+    DemoOfficerResponse,
     DepartmentCorrection,
     EmbeddingMapResponse,
     InsightsResponse,
@@ -53,6 +55,7 @@ from models import (
     PublicDepartment,
     PublicIssue,
     PublicPreviewResponse,
+    PublicStatsResponse,
     PublicSubmitResponse,
     SupportRequest,
     TrackResponse,
@@ -128,7 +131,7 @@ def initialize_or_seed(force_reset: bool = False) -> dict[str, Any]:
             language=item.get("language", detected_lang),
             detected_language=detected_lang,
             citizen_name=item.get("citizen_name", "Anonymous Citizen"),
-            ward=item.get("ward", "Ward 1"),
+            ward=normalize_ward(item.get("ward", "Ward 1")),
             channel=item.get("channel", "web"),
             created_at=now,
             department_id=dept_id,
@@ -165,14 +168,42 @@ def initialize_or_seed(force_reset: bool = False) -> dict[str, Any]:
     }
 
 
+def cleanup_stored_wards() -> None:
+    """Normalize any legacy or unformatted ward strings in persisted complaints and clusters."""
+    with _write_lock:
+        complaints = storage.load_complaints()
+        clusters = storage.load_clusters()
+        changed = False
+        by_id: dict[str, str] = {}
+        for comp in complaints:
+            norm = normalize_ward(comp.get("ward"))
+            if comp.get("ward") != norm:
+                comp["ward"] = norm
+                changed = True
+            by_id[comp["id"]] = norm
+        for clu in clusters:
+            new_wards = sorted({by_id[cid] for cid in clu.get("complaint_ids", []) if cid in by_id} or {normalize_ward(w) for w in clu.get("wards_affected", [])})
+            if clu.get("wards_affected") != new_wards:
+                clu["wards_affected"] = new_wards
+                changed = True
+        if changed:
+            storage.save_complaints(complaints)
+            storage.save_clusters(clusters)
+
+
+def _persist_model_calls(entries: list[Any]) -> None:
+    storage.save_model_calls([e.model_dump() for e in entries])
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     persisted_calls = storage.load_model_calls()
     embedder.register_persistence_hook(
         existing_calls=persisted_calls,
-        on_update=lambda entries: storage.save_model_calls([e.model_dump() for e in entries]),
+        on_update=_persist_model_calls,
     )
     initialize_or_seed(force_reset=False)
+    cleanup_stored_wards()
     yield
 
 
@@ -201,6 +232,17 @@ def health_check() -> dict[str, Any]:
 def officer_session() -> dict[str, bool]:
     """Lets the officer console validate a key; any officer route would do, this is the cheapest."""
     return {"ok": True}
+
+
+@app.post("/api/officer/demo-login", response_model=DemoOfficerResponse)
+def officer_demo_login(request: Request) -> DemoOfficerResponse:
+    """One-click demo officer credentials when explicitly enabled for hackathon/demo deployments."""
+    limiter.check("login", client_id(request), settings.login_limit_per_10min, 600)
+    if not settings.officer_api_key:
+        raise HTTPException(status_code=503, detail="officer_access_not_configured")
+    if not settings.demo_officer_login:
+        raise HTTPException(status_code=403, detail="demo_officer_login_disabled")
+    return DemoOfficerResponse(officer_key=settings.officer_api_key)
 
 
 def _embed_or_503(texts: list[str], purpose: str) -> np.ndarray:
@@ -304,7 +346,7 @@ def _ingest(
                 language=item.language,
                 detected_language=detect_language(item.text, declared=item.language),
                 citizen_name=item.citizen_name.strip() or "Anonymous Citizen",
-                ward=item.ward.strip() or "Ward 1",
+                ward=normalize_ward(item.ward),
                 channel=item.channel.strip() or "web",
                 created_at=utc_now_iso(),
                 department_id=dept_id,
@@ -362,6 +404,7 @@ def _public_submit(record: ComplaintRecord, cluster: ClusterSummary, merged: boo
         issue_id=cluster.cluster_id,
         issue_title=redact(cluster.canonical_title),
         status=cluster.status,
+        routing_confidence=round(record.routing_confidence, 4),
     )
 
 
@@ -524,7 +567,7 @@ def preview_complaint(payload: PreviewRequest, request: Request) -> PublicPrevie
     clusters = storage.load_clusters()
     nearby = rank_nearby_clusters(
         vec, clusters, storage.load_cluster_centroids(),
-        threshold=settings.dedup_threshold, match_scope="global", ward=payload.ward, top_n=3,
+        threshold=settings.dedup_threshold, match_scope="global", ward=normalize_ward(payload.ward), top_n=3,
     )
     by_id = {c["cluster_id"]: c for c in clusters}
     similar = [_public_issue(by_id[n.cluster_id]) for n in nearby if n.would_merge]
@@ -552,6 +595,19 @@ def track_complaint(complaint_id: str, request: Request) -> TrackResponse:
     )
 
 
+@app.get("/api/public/stats", response_model=PublicStatsResponse)
+def public_stats(request: Request) -> PublicStatsResponse:
+    """Aggregate report/issue counts only (zero PII) for the landing page proof strip."""
+    limiter.check("read", client_id(request), settings.read_limit_per_10min, 600)
+    complaints = storage.load_complaints()
+    clusters = storage.load_clusters()
+    return PublicStatsResponse(
+        total_complaints=len(complaints),
+        total_clusters=len(clusters),
+        duplicates_avoided=max(0, len(complaints) - len(clusters)),
+    )
+
+
 @app.get("/api/public/issues", response_model=list[PublicIssue])
 def public_issues(
     request: Request,
@@ -561,7 +617,7 @@ def public_issues(
 ) -> list[PublicIssue]:
     """What is reported around you: redacted titles and counts only; never names or full texts."""
     limiter.check("read", client_id(request), settings.read_limit_per_10min, 600)
-    ward_n = (ward or "").strip().lower()
+    ward_n = normalize_ward(ward).lower() if (ward or "").strip() else ""
     rows = [
         c
         for c in storage.load_clusters()
@@ -613,7 +669,7 @@ def support_issue(
             language=src["language"],
             detected_language=src["detected_language"],
             citizen_name=(user["name"] if user and payload.citizen_name.strip() in ("", "Anonymous Citizen") else payload.citizen_name.strip()) or "Anonymous Citizen",
-            ward=payload.ward.strip() or src["ward"],
+            ward=normalize_ward(payload.ward) if payload.ward.strip() else normalize_ward(src["ward"]),
             channel="support",
             user_id=user["id"] if user else "",
             created_at=utc_now_iso(),

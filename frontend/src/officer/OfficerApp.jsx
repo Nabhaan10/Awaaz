@@ -1,6 +1,6 @@
 import ThemeToggle from "../theme/ThemeToggle";
 import React, { useCallback, useEffect, useState } from "react";
-import { Landmark, LogOut } from "lucide-react";
+import { KeyRound, Landmark, LogOut } from "lucide-react";
 import { api, officerSession } from "../api";
 import IssuesTab from "./IssuesTab";
 import CheckTab from "./CheckTab";
@@ -29,6 +29,34 @@ export function OfficerLogin({ onLoggedIn, title = "Officer sign in" }) {
     }
   }
 
+  async function fillAndEnterDemo() {
+    setBusy(true);
+    setError("");
+    try {
+      let demoKey = import.meta.env.VITE_DEMO_OFFICER_KEY || "";
+      if (!demoKey) {
+        const res = await api.demoLogin();
+        demoKey = res?.officer_key || "";
+      }
+      if (!demoKey) throw new Error("missing");
+      setKey(demoKey);
+      officerSession.set(demoKey);
+      await api.checkOfficerKey();
+      onLoggedIn();
+    } catch (err) {
+      officerSession.clear();
+      setError(
+        err?.status === 503
+          ? "Officer access has not been set up on this server yet."
+          : err?.status === 403
+            ? "Demo login is disabled in strict production mode. Enter the access key manually."
+            : "Could not load demo credentials. Please try again."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-canvas flex items-center justify-center p-4">
       <form onSubmit={submit} className="w-full max-w-sm bg-surface rounded-2xl border border-slate-200 shadow-sm p-6 space-y-4">
@@ -41,6 +69,15 @@ export function OfficerLogin({ onLoggedIn, title = "Officer sign in" }) {
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <button type="submit" disabled={busy || !key.trim()} className="w-full rounded-lg bg-brand-700 hover:bg-brand-800 text-white font-semibold py-2.5 disabled:opacity-60">
           {busy ? "Checking…" : "Sign in"}
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={fillAndEnterDemo}
+          className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-brand-300 bg-brand-50 hover:bg-brand-100 text-brand-900 font-semibold py-2.5 text-sm transition disabled:opacity-60"
+        >
+          <KeyRound className="w-4 h-4" aria-hidden="true" />
+          Fill Demo Officer Credentials
         </button>
         <a href="#/" className="block text-center text-sm text-slate-500 hover:underline">Back to citizen page</a>
       </form>
@@ -100,10 +137,11 @@ export default function OfficerApp() {
       <header className="bg-surface border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="w-9 h-9 rounded-lg bg-brand-600 text-white inline-flex items-center justify-center"><Landmark className="w-5 h-5" aria-hidden="true" /></span>
+            <a href="#/" className="w-9 h-9 rounded-lg bg-brand-600 text-white inline-flex items-center justify-center" aria-label="Citizen Home"><Landmark className="w-5 h-5" aria-hidden="true" /></a>
             <h1 className="text-lg font-bold">Awaaz · Officer desk</h1>
           </div>
           <div className="flex items-center gap-2">
+            <a href="#/" className="text-sm font-medium px-3 py-2 rounded-lg text-slate-600 hover:bg-slate-100">Citizen portal</a>
             <ThemeToggle />
             <button type="button" onClick={logout} className="inline-flex items-center gap-1.5 text-sm font-medium px-3 py-2 rounded-lg border border-slate-300 text-slate-800 hover:bg-slate-100">
               <LogOut className="w-4 h-4" aria-hidden="true" /> Sign out
