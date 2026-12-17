@@ -1,6 +1,13 @@
 {
   "dataset_name": "PolyDesk Multilingual Civic Evaluation Suite (AGENTS.md Aligned)",
-  "languages": ["en", "hi", "ml", "ta", "mr", "code-mixed"],
+  "languages": [
+    "en",
+    "hi",
+    "ml",
+    "ta",
+    "mr",
+    "code-mixed"
+  ],
   "routing_cases": [
     {
       "id": "RT-01",
@@ -145,6 +152,42 @@
       "language": "ml",
       "text": "വാർഡ് 16 ലെ പാർക്കിൽ തെരുവുനായ്ക്കളുടെ ശല്യം കാരണം കുട്ടികൾക്ക് ഇറങ്ങാൻ കഴിയുന്നില്ല.",
       "expected_department": "public_safety_parks"
+    },
+    {
+      "id": "RT-25",
+      "language": "en",
+      "text": "Open manhole on the main road near the school, someone may fall in.",
+      "expected_department": "roads_potholes"
+    },
+    {
+      "id": "RT-26",
+      "language": "hi",
+      "text": "बारिश के बाद गली में घुटनों तक पानी भर गया है और नाली जाम है।",
+      "expected_department": "drainage_flooding"
+    },
+    {
+      "id": "RT-27",
+      "language": "ta",
+      "text": "எங்கள் தெருவில் மூன்று நாட்களாக குப்பை அள்ளப்படவில்லை.",
+      "expected_department": "waste_sanitation"
+    },
+    {
+      "id": "RT-28",
+      "language": "ml",
+      "text": "പാർക്കിലെ ഊഞ്ഞാലുകൾ തകർന്നു കിടക്കുന്നു, കുട്ടികൾക്ക് അപകടമാണ്.",
+      "expected_department": "public_safety_parks"
+    },
+    {
+      "id": "RT-29",
+      "language": "code-mixed",
+      "text": "Hamare area mein raat ko bijli bahut baar jaati hai, transformer kharab lagta hai.",
+      "expected_department": "streetlights_electricity"
+    },
+    {
+      "id": "RT-30",
+      "language": "mr",
+      "text": "आमच्या नळाला दोन दिवसांपासून पाणी येत नाही.",
+      "expected_department": "water_supply"
     }
   ],
   "dedup_pairs": [
@@ -273,6 +316,134 @@
       "text_a": "Zero drinking water supply in Green Park upper floor flats for three days.",
       "lang_a": "en",
       "text_b": "Shivaji Park ke paas benches toote hain aur security guard nahi hai evening mein.",
+      "lang_b": "code-mixed",
+      "is_duplicate": false
+    },
+    {
+      "id": "DD-17",
+      "text_a": "Street dogs are chasing children near the Anna Nagar park every evening.",
+      "lang_a": "en",
+      "text_b": "அண்ணா நகர் பூங்கா அருகே தினமும் மாலை தெருநாய்கள் குழந்தைகளை துரத்துகின்றன.",
+      "lang_b": "ta",
+      "is_duplicate": true
+    },
+    {
+      "id": "DD-18",
+      "text_a": "Sewage is overflowing onto the road outside the Nehru Nagar market since yesterday.",
+      "lang_a": "en",
+      "text_b": "नेहरू नगर बाजार के बाहर कल से सीवर का गंदा पानी सड़क पर बह रहा है।",
+      "lang_b": "hi",
+      "is_duplicate": true
+    },
+    {
+      "id": "DD-19",
+      "text_a": "Water tanker has not come to our lane for three days, no drinking water at home.",
+      "lang_a": "en",
+      "text_b": "आमच्या गल्लीत तीन दिवसांपासून पाण्याचा टँकर आलेला नाही, घरात पिण्याचे पाणी नाही.",
+      "lang_b": "mr",
+      "is_duplicate": true
+    },
+    {
+      "id": "DD-20",
+      "text_a": "Huge pothole on the MG Road flyover is damaging vehicles.",
+      "lang_a": "en",
+      "text_b": "एमजी रोड फ्लायओवर पर बहुत बड़ा गड्ढा है जिससे गाड़ियों को नुकसान हो रहा है।",
+      "lang_b": "hi",
+      "is_duplicate": true
+    },
+    {
+      "id": "DD-21",
+      "text_a": "Power cut for six hours in Ward 5 last night, transformer was making noise.",
+      "lang_a": "en",
+      "text_b": "വാർഡ് 5 ൽ ഇന്നലെ രാത്രി ആറ് മണിക്കൂർ വൈദ്യുതി മുടങ്ങി, ട്രാൻസ്ഫോർമറിൽ നിന്ന് ശബ്ദം കേട്ടു.",
+      "lang_b": "ml",
+      "is_duplicate": true
+    },
+    {
+      "id": "DD-22",
+      "text_a": "Public toilet near the bus stand is filthy and there is a terrible smell.",
+      "lang_a": "en",
+      "text_b": "Bus stand ke paas public toilet bahut gandi hai aur bahut badbu aa rahi hai.",
+      "lang_b": "code-mixed",
+      "is_duplicate": true
+    },
+    {
+      "id": "DD-23",
+      "text_a": "Garbage is piled up behind Shivaji market and nobody collects it.",
+      "lang_a": "en",
+      "text_b": "शिवाजी मार्केटच्या मागे कचऱ्याचे ढीग साचले आहेत आणि कोणीही उचलत नाही.",
+      "lang_b": "mr",
+      "is_duplicate": true
+    },
+    {
+      "id": "DD-24",
+      "text_a": "Park benches are broken and there is no security guard at Lake View garden.",
+      "lang_a": "en",
+      "text_b": "லேக் வியூ தோட்டத்தில் பெஞ்சுகள் உடைந்துள்ளன, பாதுகாப்பு காவலரும் இல்லை.",
+      "lang_b": "ta",
+      "is_duplicate": true
+    },
+    {
+      "id": "DD-25",
+      "text_a": "Big potholes on MG Road near the flyover are damaging vehicles.",
+      "lang_a": "en",
+      "text_b": "MG Road ke footpath par tiles toote hue hain aur log gir rahe hain.",
+      "lang_b": "code-mixed",
+      "is_duplicate": false
+    },
+    {
+      "id": "DD-26",
+      "text_a": "Drinking water from the tap in Sector 4 is muddy and smells foul.",
+      "lang_a": "en",
+      "text_b": "सेक्टर 4 में पानी की सप्लाई सुबह सिर्फ दस मिनट आती है, दबाव बहुत कम है।",
+      "lang_b": "hi",
+      "is_duplicate": false
+    },
+    {
+      "id": "DD-27",
+      "text_a": "Streetlights are off on MG Road at night.",
+      "lang_a": "en",
+      "text_b": "എംജി റോഡിലെ ട്രാൻസ്ഫോർമറിൽ നിന്ന് തീപ്പൊരി വീഴുന്നു, വയറുകൾ താഴ്ന്നു കിടക്കുന്നു.",
+      "lang_b": "ml",
+      "is_duplicate": false
+    },
+    {
+      "id": "DD-28",
+      "text_a": "Garbage bins at Nehru Nagar are not cleared for five days.",
+      "lang_a": "en",
+      "text_b": "नेहरू नगर के सार्वजनिक शौचालय में पानी नहीं है और दरवाजा टूटा है।",
+      "lang_b": "hi",
+      "is_duplicate": false
+    },
+    {
+      "id": "DD-29",
+      "text_a": "Storm drain blocked and overflowing in Ward 5.",
+      "lang_a": "en",
+      "text_b": "வார்டு 5 இல் சாலையில் பெரிய குழிகள் உள்ளன, இரு சக்கர வாகனங்கள் விழுகின்றன.",
+      "lang_b": "ta",
+      "is_duplicate": false
+    },
+    {
+      "id": "DD-30",
+      "text_a": "Swings broken in Rose Garden children's park.",
+      "lang_a": "en",
+      "text_b": "रोझ गार्डनजवळ भटक्या कुत्र्यांचा त्रास वाढला आहे.",
+      "lang_b": "mr",
+      "is_duplicate": false
+    },
+    {
+      "id": "DD-31",
+      "text_a": "Water pipeline burst near Central Park gate and water is wasting.",
+      "lang_a": "en",
+      "text_b": "सेंट्रल पार्क में रात को स्ट्रीट लाइट बंद रहती हैं, अंधेरा रहता है।",
+      "lang_b": "hi",
+      "is_duplicate": false
+    },
+    {
+      "id": "DD-32",
+      "text_a": "Underpass is waterlogged knee-deep after rain.",
+      "lang_a": "en",
+      "text_b": "Is area mein pani ki pipeline ka pressure bahut kam hai, tanker bhi nahi aata.",
       "lang_b": "code-mixed",
       "is_duplicate": false
     }

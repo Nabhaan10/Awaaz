@@ -66,7 +66,7 @@ function ReviewQueue({ queue, departments, onCorrected }) {
         <span className="text-xs font-mono px-1.5 py-0.5 rounded-full bg-indigo-600 text-white">{queue?.total ?? 0}</span>
       </h3>
       <p className="text-xs text-slate-500">
-        Routings below {queue?.threshold ?? 0.28} confidence. Confirm or correct: each decision updates that department&apos;s
+        Routings below {queue?.threshold ?? 0.28} confidence, or where the top two departments are within {queue?.margin_threshold ?? 0} of each other. Confirm or correct: each decision updates that department&apos;s
         centroid (online mean, zero model calls), so the router learns.
       </p>
       {last && (

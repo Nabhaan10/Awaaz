@@ -475,6 +475,7 @@ def review_queue(limit: int = Query(default=50, ge=1, le=200)) -> ReviewQueueRes
     )
     return ReviewQueueResponse(
         threshold=settings.routing_confidence_threshold,
+        margin_threshold=settings.routing_margin_threshold,
         total=len(pending),
         items=[ComplaintRecord(**c) for c in pending[:limit]],
     )

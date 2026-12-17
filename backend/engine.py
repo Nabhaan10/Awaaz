@@ -125,7 +125,8 @@ def route_embedding(
 
     top = ranked_scores[0]
     runner_ups = ranked_scores[1:3]
-    needs_review = top.score < settings.routing_confidence_threshold
+    margin = top.score - ranked_scores[1].score if len(ranked_scores) > 1 else top.score
+    needs_review = top.score < settings.routing_confidence_threshold or margin < settings.routing_margin_threshold
     return top.department_id, top.department_name, top.score, needs_review, ranked_scores, runner_ups
 
 

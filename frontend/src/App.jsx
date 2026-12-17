@@ -286,6 +286,7 @@ export default function App() {
                   onThresholdApply={handleThresholdApply}
                   onStatusChange={handleStatusChange}
                   onDataChanged={loadAll}
+                  defaultThreshold={stats?.dedup_threshold ?? 0.78}
                 />
               </div>
             )}

@@ -1,6 +1,6 @@
 """Evaluation harness for PolyDesk (AGENTS.md compliant).
 
-Computes Routing Accuracy, Deduplication Precision / Recall / F1 at DEDUP_THRESHOLD (0.78),
+Computes Routing Accuracy, Deduplication Precision / Recall / F1 at DEDUP_THRESHOLD (live default 0.86, demo 0.78),
 and Embedding Latency, routing every embedding call strictly through `backend/embedder.py`.
 """
 
@@ -46,15 +46,18 @@ def run_evaluation(dataset_path: Path | None = None) -> dict:
     routing_correct = 0
     per_lang_stats: dict[str, dict[str, int]] = {}
     routing_errors: list[dict] = []
+    flagged_for_review = 0
+    errors_flagged = 0
 
     for idx, case in enumerate(routing_cases):
         lang = case["language"]
         per_lang_stats.setdefault(lang, {"correct": 0, "total": 0})
         per_lang_stats[lang]["total"] += 1
 
-        pred_dept, _dept_name, conf, _needs_rev, _scores, _runners = route_embedding(
+        pred_dept, _dept_name, conf, needs_rev, _scores, _runners = route_embedding(
             routing_vecs[idx], centroids, departments
         )
+        flagged_for_review += int(needs_rev)
         if pred_dept == case["expected_department"]:
             routing_correct += 1
             per_lang_stats[lang]["correct"] += 1
@@ -66,8 +69,10 @@ def run_evaluation(dataset_path: Path | None = None) -> dict:
                     "expected": case["expected_department"],
                     "predicted": pred_dept,
                     "confidence": conf,
+                    "flagged_for_review": bool(needs_rev),
                 }
             )
+            errors_flagged += int(needs_rev)
 
     routing_accuracy = (routing_correct / len(routing_cases)) * 100.0 if routing_cases else 0.0
 
@@ -134,6 +139,8 @@ def run_evaluation(dataset_path: Path | None = None) -> dict:
             "accuracy_pct": round(routing_accuracy, 2),
             "per_language": per_lang_stats,
             "errors": routing_errors,
+            "flagged_for_review": flagged_for_review,
+            "errors_flagged": errors_flagged,
             "batch_latency_ms": round(routing_batch_ms, 2),
         },
         "dedup": {
@@ -174,6 +181,7 @@ def format_markdown_report(results: dict) -> str:
         "| Metric | Score | Details |",
         "| :--- | :---: | :--- |",
         f"| **Routing Accuracy** | **{r['accuracy_pct']:.1f}%** | {r['correct']} / {r['total']} complaints routed to correct department |",
+        f"| **Review-Queue Safety Net** | **{r['errors_flagged']} / {len(r['errors'])}** | misroutes auto-flagged for officer review ({r['flagged_for_review']} of {r['total']} flagged) |",
         f"| **Dedup Precision** | **{d['precision_pct']:.1f}%** | TP={d['tp']}, FP={d['fp']} |",
         f"| **Dedup Recall** | **{d['recall_pct']:.1f}%** | TP={d['tp']}, FN={d['fn']} |",
         f"| **Dedup F1 Score** | **{d['f1_pct']:.1f}%** | Harmonic mean across cross-lingual pairs |",
